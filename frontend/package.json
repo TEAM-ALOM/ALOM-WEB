@@ -11,7 +11,8 @@
     "lint": "eslint --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dots:build": "node scripts/build-density-maps.mjs"
+    "dots:build": "node scripts/build-density-maps.mjs",
+    "icons:build": "node scripts/build-icons.mjs"
   },
   "dependencies": {
     "next": "16.3.1",

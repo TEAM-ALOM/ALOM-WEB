@@ -1,10 +1,16 @@
 import Image from 'next/image';
 import Link from 'next/link';
 
-/** 왼쪽 위 워드마크. 눌러서 홈으로 간다. 가장 가까운 position: relative 조상 기준으로 놓인다. */
+/**
+ * 왼쪽 위에 고정된 워드마크. 어느 화면에서나 눌러서 홈의 맨 위로 간다.
+ * main이 container라 그 안의 fixed는 화면이 아니라 main 기준이 된다. 그래서 레이아웃에서 main 밖에 한 번만 둔다.
+ */
 export function Wordmark() {
   return (
-    <Link href="/" className="absolute top-[18px] left-[5vw] wide:top-[22px] wide:left-[2.5vw]">
+    <Link
+      href="/"
+      className="print-fade-load fixed top-[18px] left-[5vw] z-30 [--print-delay:100ms] wide:top-[22px] wide:left-[2.5vw]"
+    >
       <Image
         src="/images/alom-wordmark.png"
         alt="ALOM 홈"

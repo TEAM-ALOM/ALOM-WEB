@@ -10,4 +10,5 @@ export const NAV_LINKS: readonly NavLink[] = [
   { href: '/archive', label: '아카이브' },
   { href: '/member', label: '아롬인들' },
   { href: '/question', label: '자주 묻는 질문' },
+  { href: '/#apply', label: '지원' },
 ];

@@ -20,8 +20,8 @@ describe('HomeView', () => {
       'activity-2',
       'activity-3',
       'activity-4',
-      'activity-5',
       'reviews',
+      'apply',
       'end',
     ]);
   });
@@ -29,6 +29,8 @@ describe('HomeView', () => {
   it('앵커 id가 모두 있다', () => {
     const { container } = render(<HomeView />);
 
-    ['curriculum', 'activities', 'reviews'].forEach((id) => expect(container.querySelector(`#${id}`)).not.toBeNull());
+    ['curriculum', 'activities', 'reviews', 'apply'].forEach((id) =>
+      expect(container.querySelector(`#${id}`)).not.toBeNull(),
+    );
   });
 });

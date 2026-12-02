@@ -11,19 +11,29 @@
   /* 모바일(390px)이 기준이고 900px 이상이 데스크톱 변형이다. */
   --breakpoint-wide: 900px;
 
-  /* 큰 글자는 화면 폭(vw)에 비례한다. */
-  --text-hero: 31vw;
-  --text-hero-wide: 17vw;
-  --text-track: 19vw;
-  --text-track-wide: 9.5vw;
-  --text-act: 35vw;
-  --text-act-long: 26vw;
-  --text-act-wide: 19vw;
-  --text-omega: 25.5vw;
-  --text-page: 14vw;
-  --text-page-wide: 7vw;
+  /*
+ * 큰 글자는 main의 폭(cqw)에 비례한다. vw는 세로 스크롤바 폭까지 세기 때문에
+ * 스크롤바가 늘 보이는 브라우저에서 글자가 콘텐츠 폭보다 커진다. main이 container다(layout.tsx).
+ */
+  --text-hero: 31cqw;
+  --text-hero-wide: 17cqw;
+  --text-track: 19cqw;
+  --text-track-wide: 9.5cqw;
+  --text-act: 35cqw;
+  --text-act-long: 26cqw;
+  --text-act-wide: 19cqw;
+  --text-omega: 25.5cqw;
+  --text-page: 14cqw;
+  --text-page-wide: 7cqw;
   --text-quote: 1.5rem;
   --text-quote-wide: 2.5rem;
+
+  /* 인쇄 연출 */
+  --ease-print: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --duration-print: 280ms;
+  --duration-print-fade: 160ms;
+  /* 메뉴로 판을 건너뛸 때 화면을 지웠다 드러내는 시간. plate-scroll의 JUMP_FADE_MS와 같아야 한다. */
+  --duration-plate-jump: 220ms;
 
   --tracking-display: -0.055em;
   --tracking-display-ko: -0.02em;
@@ -43,7 +53,8 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     color-scheme: dark;
-    scroll-snap-type: y proximity;
+    /* 판마다 걸린다. 화면보다 긴 판 안에서는 자유롭게 스크롤된다. */
+    scroll-snap-type: y mandatory;
   }
 
   body {
@@ -80,4 +91,109 @@
 @utility scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: var(--color-dim) var(--color-paper);
+}
+
+/*
+ * 판이 인쇄되듯 한 겹씩 찍힌다(바탕 → 글자 → 점). 이동·블러 없이 위에서 아래로 드러난다.
+ * 움직임 줄이기 설정이면 전부 꺼지고, 애니메이션이 안 되는 환경에서는 글자가 그냥 보인다.
+ */
+@keyframes print-wipe {
+  from {
+    clip-path: inset(-20% -10% 110% -10%);
+  }
+  to {
+    clip-path: inset(-20% -10% -30% -10%);
+  }
+}
+
+/* 후기가 다음으로 넘어가기까지 남은 시간: 고른 이름 위의 줄이 왼쪽에서 차오른다. */
+@keyframes review-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes print-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    /* 메뉴로 판을 건너뛸 때: 판과 점이 흐려졌다가 도착한 자리에서 다시 드러난다. 표시는 plate-scroll이 붙였다 뗀다. */
+    section[data-plate],
+    canvas[data-dot-field] {
+      transition: opacity var(--duration-plate-jump) linear;
+    }
+
+    html[data-plate-jump] :is(section[data-plate], canvas[data-dot-field]) {
+      opacity: 0;
+    }
+
+    /* 페이지를 열 때(시간 기준). 시작 시각은 --print-delay. hero와 하위 페이지의 첫 화면에 쓴다. */
+    .print-wipe-load {
+      animation: print-wipe var(--duration-print) var(--ease-print) var(--print-delay, 0ms) both;
+    }
+
+    .print-fade-load {
+      animation: print-fade var(--duration-print-fade) linear var(--print-delay, 0ms) both;
+    }
+
+    /*
+     * 스크롤로 들어올 때. 판이 들어오는 진행(판 윗변이 화면 아래에 닿은 때부터 윗변이 화면 윗변에 닿을 때까지)을
+     * 기준으로 --print-from ~ --print-to(100svh에 대한 비율)에서 찍힌다. 점 흐름(0.12~0.96)보다 앞서 끝나야 한다.
+     */
+    @supports (animation-timeline: view()) {
+      [data-plate] {
+        view-timeline: --plate block;
+      }
+
+      .print-wipe,
+      .print-fade {
+        animation-duration: 1ms;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --plate;
+        animation-range: entry calc(var(--print-from, 0.3) * 100svh) entry calc(var(--print-to, 0.6) * 100svh);
+      }
+
+      .print-wipe {
+        animation-name: print-wipe;
+      }
+
+      .print-fade {
+        animation-name: print-fade;
+      }
+    }
+  }
+}
+
+/*
+ * 메인의 반 이름이 상세 페이지 제목으로 이어지는 전환(React ViewTransition의 share="class-title").
+ * 두 글자는 크기와 서체가 달라서, 상자에 맞춰 늘이면 가로로 눌린다. 높이에 맞추고 왼쪽 위에 붙인다.
+ */
+::view-transition-group(.class-title) {
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1);
+}
+
+::view-transition-old(.class-title),
+::view-transition-new(.class-title) {
+  width: auto;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

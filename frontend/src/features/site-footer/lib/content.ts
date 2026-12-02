@@ -14,9 +14,8 @@ export const FOOTER = {
   copyright: 'Copyright © ALOM. All rights reserved.',
 } as const;
 
-// 이전 사이트에서 Instagram·GitHub는 아직 주소가 없는 '#'이었다. 내용 그대로 옮겼다.
 export const FOOTER_LINKS: readonly FooterLink[] = [
-  { label: 'Instagram', href: '#' },
-  { label: 'GitHub', href: '#' },
+  { label: 'Instagram', href: 'https://www.instagram.com/alomsejong/' },
+  { label: 'GitHub', href: 'https://github.com/TEAM-ALOM' },
   { label: 'Email', href: `mailto:${FOOTER.email}` },
 ];

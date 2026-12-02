@@ -12,7 +12,7 @@ import tseslint from 'typescript-eslint';
 
 // Next.js가 default export를 요구하는 파일과 도구 설정 파일만 default export를 허용한다.
 const DEFAULT_EXPORT_ALLOWED = [
-  'src/app/**/{page,layout,not-found,error,global-error,loading,template,default,sitemap,robots,manifest}.tsx',
+  'src/app/**/{page,layout,not-found,error,global-error,loading,template,default,sitemap,robots,manifest,opengraph-image,twitter-image}.tsx',
   'src/app/**/{sitemap,robots,manifest}.ts',
   'next.config.ts',
 ];

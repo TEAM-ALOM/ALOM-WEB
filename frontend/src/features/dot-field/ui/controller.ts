@@ -1,12 +1,14 @@
 import { buildAttributes } from '../lib/attributes';
 import type { DensityMapName, Viewport } from '../lib/config';
-import { INTRO_DELAY_MS, INTRO_DURATION_MS, MAX_DPR, SETTINGS, viewportFor } from '../lib/config';
+import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, MAX_DPR, SETTINGS, viewportFor } from '../lib/config';
 import type { SampledMap } from '../lib/density';
 import { prepareDensityMap } from '../lib/density';
+import type { Follower } from '../lib/follow';
+import { follow, followerAt } from '../lib/follow';
 import { clamp01 } from '../lib/math';
 import type { PlateRect } from '../lib/placement';
-import { placeAll, PLACEMENTS } from '../lib/placement';
-import { flowAt } from '../lib/progress';
+import { dotScaleAt, heroSparkles, placeAll } from '../lib/placement';
+import { flowAt, plateAt, scrollAt } from '../lib/progress';
 import type { ShapeSet } from '../lib/shapes';
 import { buildShapes } from '../lib/shapes';
 import { loadDensityMaps } from './densityMaps';
@@ -50,6 +52,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let raf = 0;
   let dirty = true;
   let introStart = Infinity;
+  let follower: Follower | null = null;
+  let lastFrame = 0;
 
   let maps: Record<DensityMapName, SampledMap> | null = null;
   let shapes: { viewport: Viewport; set: ShapeSet } | null = null;
@@ -57,7 +61,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let tops: number[] = [];
   let ready = false;
   let viewport: Viewport = viewportFor(window.innerWidth);
-  let origin: readonly [number, number] = [0, 0];
+  let sparkles: [number, number, number][] = [];
+  let fieldStart = 0;
   let cssSize = { width: 0, height: 0, dpr: 0 };
 
   const resizeObserver = new ResizeObserver(() => {
@@ -89,17 +94,22 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     viewport = viewportFor(window.innerWidth);
     const settings = SETTINGS[viewport];
     if (shapes?.viewport !== viewport) {
-      shapes = { viewport, set: buildShapes(settings.count, maps, settings.shapeSeed, viewport) };
+      // 점의 일부는 형상이 아니라 화면에 머무는 배경(흩어진 별)이 된다. placeAll이 남는 자리를 채운다.
+      fieldStart = settings.count - Math.round(settings.count * FIELD_SHARE);
+      shapes = { viewport, set: buildShapes(fieldStart, maps, settings.shapeSeed, viewport) };
     }
     const first = rects[0];
     if (first) {
-      const place = PLACEMENTS[viewport].logo;
-      origin = [place.cx * first.width, first.top + place.cy * first.height];
+      sparkles = heroSparkles(viewport, first);
     }
     renderer.setGeometry({
-      positions: placeAll(shapes.set, viewport, rects, settings.count),
+      positions: placeAll(shapes.set, viewport, rects, settings.count, {
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+      }),
       attributes: buildAttributes(settings.count, settings),
       pointCount: settings.count,
+      fieldStart,
     });
   }
 
@@ -112,18 +122,33 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       applyCanvasSize();
       rebuild();
     }
-    const flow = flowAt(tops, window.scrollY);
+    const goal = plateAt(tops, window.scrollY);
+    if (goal === null) {
+      return;
+    }
+    // 점은 스크롤을 바로 따르지 않고 조금 늦게 뒤따른다(글자가 먼저 자리를 잡고 점이 모인다).
+    // 모양만 늦추고 화면 위치는 실제 스크롤로 그리면, 판이 넘어갈 때 점이 옛 판과 함께 화면 밖으로 나갔다가 돌아온다.
+    // 그래서 뒤따르는 스크롤 위치 하나로 모양과 화면 위치를 함께 정한다.
+    // 첫 등장이 끝나기 전과 움직임 줄이기에서는 뒤따르지 않는다.
+    const gathered = now >= introStart + INTRO_DURATION_MS;
+    follower = follower && !calm && gathered ? follow(follower, goal, (now - lastFrame) / 1000) : followerAt(goal);
+    lastFrame = now;
+    const trailing = scrollAt(tops, follower.value);
+    const flow = flowAt(tops, trailing);
     if (!flow) {
       return;
     }
     renderer.draw({
       from: flow.from,
       t: flow.t,
-      scrollY: window.scrollY,
+      scrollY: trailing,
       time: (now - startedAt) / 1000,
       intro: calm ? 1 : clamp01((now - introStart) / INTRO_DURATION_MS),
-      origin,
       amplitude: calm ? 0 : SETTINGS[viewport].amplitude,
+      wander: calm ? 0 : SETTINGS[viewport].wander,
+      dotScale: [dotScaleAt(viewport, flow.from), dotScaleAt(viewport, flow.from + 1)],
+      // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
+      sparkles: calm || flow.from !== 0 ? [] : sparkles,
     });
   }
 

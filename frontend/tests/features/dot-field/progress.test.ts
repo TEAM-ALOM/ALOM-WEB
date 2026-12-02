@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { flowAt } from '@/features/dot-field/lib/progress';
+import { flowAt, plateAt, scrollAt } from '@/features/dot-field/lib/progress';
 
 const TOPS = [0, 1000, 2000, 3000];
 
@@ -42,5 +42,34 @@ describe('flowAt', () => {
     expect(flowAt(uneven, 1000)?.t).toBeCloseTo(0.5, 10);
     expect(flowAt(uneven, 2422)).toMatchObject({ from: 1 });
     expect(flowAt(uneven, 2422)?.t).toBeCloseTo(0.5, 10);
+  });
+});
+
+describe('plateAt와 scrollAt', () => {
+  const tops = [0, 900, 1800, 3300];
+
+  it('판의 top은 그 판 번호, 사이는 간격에 비례한 소수다', () => {
+    expect(plateAt(tops, 0)).toBe(0);
+    expect(plateAt(tops, 450)).toBe(0.5);
+    expect(plateAt(tops, 900)).toBe(1);
+    expect(plateAt(tops, 2550)).toBe(2.5);
+    expect(plateAt(tops, 3300)).toBe(3);
+  });
+
+  it('scrollAt은 plateAt을 되돌린다', () => {
+    for (const scrollY of [0, 120, 899, 900, 1234, 1800, 2550, 3300]) {
+      expect(scrollAt(tops, plateAt(tops, scrollY) ?? NaN)).toBeCloseTo(scrollY, 6);
+    }
+  });
+
+  it('첫 판 위와 마지막 판 너머도 끝 쌍의 간격으로 이어서 되돌릴 수 있다', () => {
+    expect(plateAt(tops, -90)).toBeCloseTo(-0.1, 6);
+    expect(plateAt(tops, 3450)).toBeCloseTo(3.1, 6);
+    expect(scrollAt(tops, -0.1)).toBeCloseTo(-90, 6);
+    expect(scrollAt(tops, 3.1)).toBeCloseTo(3450, 6);
+  });
+
+  it('판이 둘 미만이면 plateAt은 null', () => {
+    expect(plateAt([0], 100)).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ const LINK = 'underline decoration-dim underline-offset-4';
 export function SiteFooter() {
   return (
     <section data-plate="end" className="relative min-h-svh snap-start overflow-hidden">
-      <footer className="absolute bottom-[calc(var(--text-omega)_*_0.8_+_4svh)] left-[5vw] wide:bottom-[calc(var(--text-omega)_*_0.8_+_5svh)] wide:left-[2.5vw]">
+      <footer className="print-fade absolute bottom-[calc(var(--text-omega)_*_0.8_+_4svh)] left-[5cqw] [--print-from:0.5] [--print-to:0.72] wide:bottom-[calc(var(--text-omega)_*_0.8_+_5svh)] wide:left-[2.5cqw]">
         <p className="text-[19px] font-semibold wide:text-2xl">{FOOTER.slogan}</p>
         <address className="mt-1.5 text-sm text-dim not-italic wide:text-base">
           <p>
@@ -30,7 +30,7 @@ export function SiteFooter() {
         </ul>
         <p className="mt-3 text-xs text-dim">{FOOTER.copyright}</p>
       </footer>
-      <p className="absolute inset-x-0 bottom-[1svh] text-center font-latin text-omega leading-display font-extrabold tracking-omega text-ink">
+      <p className="print-wipe absolute inset-x-0 bottom-[1svh] text-center font-latin text-omega leading-display font-extrabold tracking-omega text-ink [--print-from:0.58] [--print-to:0.8]">
         OMEGA
       </p>
     </section>

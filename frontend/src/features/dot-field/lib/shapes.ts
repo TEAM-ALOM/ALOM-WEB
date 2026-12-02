@@ -9,10 +9,10 @@ import { gauss, mulberry } from './random';
 /** 점 좌표 [x0, y0, x1, y1, ...]. 가로 1 단위, 가운데 (0, 0), y는 아래가 +. */
 export type ShapeSet = Record<ShapeName, Float32Array>;
 export type Point = readonly [number, number];
-type PointMaker = (rng: Rng) => Point;
+export type PointMaker = (rng: Rng) => Point;
 
 /** 목록의 앞에서부터 count개를 maker로 채운다. 채운 뒤의 다음 자리를 돌려준다. */
-function fill(out: Float32Array, start: number, count: number, maker: PointMaker, rng: Rng): number {
+export function fill(out: Float32Array, start: number, count: number, maker: PointMaker, rng: Rng): number {
   for (let k = 0; k < count; k++) {
     const [x, y] = maker(rng);
     out[(start + k) * 2] = x;
@@ -32,7 +32,7 @@ function astroidPoint(rng: Rng): Point {
   }
 }
 
-const starAt =
+export const starAt =
   (cx: number, cy: number, radius: number, tilt = 12): PointMaker =>
   (rng) => {
     const [u, v] = astroidPoint(rng);
@@ -45,7 +45,7 @@ const dustAround =
   (rng) => [gauss(rng) * spreadX, gauss(rng) * spreadY];
 
 /** 기울어진 타원 위의 점. phi는 라디안. */
-function ellipseAt(
+export function ellipseAt(
   cx: number,
   cy: number,
   a: number,
@@ -59,12 +59,51 @@ function ellipseAt(
   return [cx + x, cy + y];
 }
 
-const DEG = Math.PI / 180;
+export const DEG = Math.PI / 180;
 
-/** 1 hero: 크롬 로고 */
-function buildLogo(n: number, map: SampledMap, rng: Rng): Float32Array {
+/**
+ * 1 hero 둘레: 로고 옆 빈자리에 놓는 네 갈래 별. 단위는 로고 가로 폭이고 로고 중심이 (0, 0)이다.
+ * 판 안의 빈자리에 들어오도록 화면 비율별로 따로 잡았다. 판 전체에 흩어진 별은 배경(field.ts)이 맡는다.
+ */
+export const HERO_SPARKLES: Record<Viewport, readonly { at: Point; radius: number }[]> = {
+  mobile: [
+    { at: [0.17, 0.3], radius: 0.026 },
+    { at: [-0.19, -0.2], radius: 0.016 },
+  ],
+  desktop: [
+    { at: [0.435, 0.015], radius: 0.028 },
+    { at: [-0.334, -0.037], radius: 0.018 },
+    { at: [-0.075, 0.25], radius: 0.014 },
+  ],
+};
+/** 로고 윤곽에서 이만큼(표준편차) 흩어진 먼지 */
+const HERO_HALO_SPREAD = 0.028;
+
+/** 1 hero: 크롬 로고와 그 둘레. 점 90(로고) / 6(윤곽 먼지) / 4(네 갈래 별). */
+function buildLogo(n: number, map: SampledMap, viewport: Viewport, rng: Rng): Float32Array {
   const out = new Float32Array(n * 2);
-  sampleDensityMap(map, n, rng, out, 0, 1, 0, 0);
+  const nHalo = Math.round(n * 0.06);
+  const nSparkle = Math.round(n * 0.04);
+  const nLogo = n - nHalo - nSparkle;
+  sampleDensityMap(map, nLogo, rng, out, 0, 1, 0, 0);
+
+  // 윤곽 먼지: 로고에서 뽑은 점을 조금씩 흩는다. 로고 모양을 따라 옅게 번진다.
+  sampleDensityMap(map, nHalo, rng, out, nLogo, 1, 0, 0);
+  for (let k = nLogo; k < nLogo + nHalo; k++) {
+    out[k * 2] = (out[k * 2] ?? 0) + gauss(rng) * HERO_HALO_SPREAD;
+    out[k * 2 + 1] = (out[k * 2 + 1] ?? 0) + gauss(rng) * HERO_HALO_SPREAD;
+  }
+
+  // 네 갈래 별: 넓이에 비례해 점을 나눠 밀도를 맞춘다.
+  const sparkles = HERO_SPARKLES[viewport];
+  const area = sparkles.reduce((sum, sparkle) => sum + sparkle.radius * sparkle.radius, 0);
+  let next = nLogo + nHalo;
+  sparkles.forEach((sparkle, index) => {
+    const left = nLogo + nHalo + nSparkle - next;
+    const share = Math.round((nSparkle * sparkle.radius * sparkle.radius) / area);
+    const count = index === sparkles.length - 1 ? left : Math.min(share, left);
+    next = fill(out, next, count, starAt(sparkle.at[0], sparkle.at[1], sparkle.radius), rng);
+  });
   return out;
 }
 
@@ -72,8 +111,7 @@ function buildLogo(n: number, map: SampledMap, rng: Rng): Float32Array {
 function buildOrbit(n: number, wide: boolean, rng: Rng): Float32Array {
   const out = new Float32Array(n * 2);
   const nStar = Math.round(n * 0.1);
-  const nStray = Math.round(n * 0.04);
-  const nRing = n - nStar - nStray;
+  const nRing = n - nStar;
   const tilt = wide ? 50 : -50;
   for (let k = 0; k < nRing; k++) {
     const phi = (TAU * k) / nRing;
@@ -82,8 +120,7 @@ function buildOrbit(n: number, wide: boolean, rng: Rng): Float32Array {
     out[k * 2] = x;
     out[k * 2 + 1] = y;
   }
-  const next = fill(out, nRing, nStar, starAt(wide ? 0.12 : 0, wide ? -0.2 : 0, 0.085), rng);
-  fill(out, next, nStray, (r) => [(r() - 0.5) * 1.1, (r() - 0.5) * 1.3], rng);
+  fill(out, nRing, nStar, starAt(wide ? 0.12 : 0, wide ? -0.2 : 0, 0.085), rng);
   return out;
 }
 
@@ -96,178 +133,289 @@ function buildPair(n: number, alomi: SampledMap, dalomi: SampledMap, rng: Rng): 
   return out;
 }
 
-/** 4 activity-2 멘토멘티: 큰 별 하나, 그 둘레의 얇은 궤도 호, 호 위의 작은 별. 점 55 / 30 / 15. */
-function buildMentor(n: number, rng: Rng): Float32Array {
-  const out = new Float32Array(n * 2);
-  const nBig = Math.round(n * 0.55);
-  const nArc = Math.round(n * 0.3);
-  const nSmall = n - nBig - nArc;
-  const tilt = -28;
-  const a = 0.47;
-  const b = 0.2;
-  const arcStart = 20 * DEG;
-  const arcSpan = 220 * DEG;
+/**
+ * 6 activity-4 소모임: 별들이 끼리끼리 모여 도는 나선 은하. 가운데가 빽빽하고 두 팔이 감겨 나가며 옅어진다.
+ * 납작하게 눌러 기울여서 비스듬히 내려다보는 모습이다. 점 20(가운데) / 62(팔) / 13(둘레의 옅은 빛) / 5(별).
+ */
+const GALAXY = {
+  radius: 0.46,
+  /** 팔이 가운데에서 끝까지 감기는 각도(라디안) */
+  wind: 4.4,
+  /** 세로로 누르는 비율과 기울기(도) */
+  squash: 0.5,
+  tilt: -22,
+} as const;
+const GALAXY_STARS: readonly { at: Point; radius: number }[] = [
+  { at: [0.36, -0.3], radius: 0.04 },
+  { at: [-0.4, 0.26], radius: 0.026 },
+];
 
-  let next = fill(out, 0, nBig, starAt(0, 0, 0.26), rng);
-  next = fill(out, next, nArc, (r) => ellipseAt(0, 0, a, b, tilt, arcStart + r() * arcSpan, 0.004, r), rng);
-  const [sx, sy] = ellipseAt(0, 0, a, b, tilt, arcStart + 0.78 * arcSpan, 0, rng);
-  fill(out, next, nSmall, starAt(sx, sy, 0.08, 20), rng);
+/** 은하의 원반 좌표를 눌러서 기울인 형상 좌표로 옮긴다. */
+function galaxyPoint(x: number, y: number): Point {
+  const [px, py] = rotate(x, y * GALAXY.squash, GALAXY.tilt);
+  return [px, py];
+}
+
+function buildGalaxy(n: number, rng: Rng): Float32Array {
+  const out = new Float32Array(n * 2);
+  const { radius, wind } = GALAXY;
+  const nCore = Math.round(n * 0.2);
+  const nHaze = Math.round(n * 0.13);
+  const nStars = Math.round(n * 0.05);
+  const nArms = n - nCore - nHaze - nStars;
+
+  let next = fill(out, 0, nCore, (r) => galaxyPoint(gauss(r) * 0.05, gauss(r) * 0.05), rng);
+  // 팔 둘: 가운데에서 멀수록(t 큼) 드물고 넓게 흩어진다.
+  next = fill(
+    out,
+    next,
+    nArms,
+    (r) => {
+      const t = Math.pow(r(), 0.75);
+      const angle = (r() < 0.5 ? 0 : Math.PI) + t * wind;
+      const distance = 0.04 + (radius - 0.04) * t;
+      const spread = 0.012 + 0.04 * t;
+      return galaxyPoint(
+        distance * Math.cos(angle) + gauss(r) * spread,
+        distance * Math.sin(angle) + gauss(r) * spread,
+      );
+    },
+    rng,
+  );
+  next = fill(out, next, nHaze, (r) => galaxyPoint(gauss(r) * 0.2, gauss(r) * 0.2), rng);
+  GALAXY_STARS.forEach((star, index) => {
+    const count = index === GALAXY_STARS.length - 1 ? n - next : Math.round(nStars * 0.7);
+    next = fill(out, next, count, starAt(star.at[0], star.at[1], star.radius), rng);
+  });
   return out;
 }
 
-/** 5 activity-3 스터디: 작은 별 일곱 개와 그것을 잇는 점선. 별 60 / 선 40. */
-const CONSTELLATION: readonly { at: Point; radius: number }[] = [
-  { at: [-0.4, -0.2], radius: 0.05 },
-  { at: [-0.14, -0.4], radius: 0.04 },
-  { at: [0.12, -0.16], radius: 0.06 },
-  { at: [0.4, -0.34], radius: 0.035 },
-  { at: [0.32, 0.12], radius: 0.05 },
-  { at: [0.04, 0.3], radius: 0.045 },
-  { at: [-0.3, 0.22], radius: 0.055 },
+/**
+ * 4 activity-2 데모데이: 오른쪽 위로 쏘아 올린 로켓(만든 것을 세상에 내보이는 날).
+ * 몸은 한쪽이 더 빽빽해서 둥글어 보이고, 창은 비워 둔다. 불꽃은 멀수록 넓고 옅다.
+ * 길이는 로켓의 축을 따라 잰다(a: 꼬리 -, 머리 +). 점 50(몸) / 12(날개) / 32(불꽃) / 6(별).
+ */
+const ROCKET = {
+  /**
+   * 머리가 향하는 쪽(도). y는 아래가 +라서 음수가 위다.
+   * 좁은 화면에서는 거의 곧게 세운다: 비스듬하면 몸은 오른쪽, 불꽃은 왼쪽으로 갈려 가운데가 빈다.
+   */
+  heading: { mobile: -80, desktop: -58 },
+  half: 0.085,
+  tail: -0.2,
+  /** 여기서부터 머리 끝까지 둥글게 좁아진다. */
+  shoulder: 0.14,
+  nose: 0.42,
+  window: { at: 0.13, radius: 0.036 },
+  fin: { from: -0.27, to: -0.03, reach: 0.1 },
+  flame: { from: -0.22, length: 0.42 },
+  /** 축을 따라 미는 거리. 넓은 화면은 불꽃까지 합친 전체가, 좁은 화면은 몸이 가운데에 온다. */
+  shift: { mobile: -0.11, desktop: 0.11 },
+} as const;
+const ROCKET_STARS: readonly { at: Point; radius: number }[] = [
+  { at: [-0.3, -0.3], radius: 0.05 },
+  { at: [0.36, 0.22], radius: 0.03 },
 ];
-/** CONSTELLATION 번호 쌍 */
-const CONSTELLATION_LINKS: readonly (readonly [number, number])[] = [
-  [0, 1],
-  [1, 2],
-  [2, 3],
-  [2, 4],
-  [4, 5],
-  [5, 6],
-];
-const DASH_PERIOD = 0.045;
-const DASH_ON = 0.55;
 
-function buildStudy(n: number, rng: Rng): Float32Array {
+/** 로켓 몸의 반폭. 꼬리는 조금 좁고 머리는 타원으로 닫힌다. */
+function rocketHalfWidth(a: number): number {
+  const { half, tail, shoulder, nose } = ROCKET;
+  if (a > shoulder) {
+    const t = (a - shoulder) / (nose - shoulder);
+    return half * Math.sqrt(Math.max(0, 1 - t * t));
+  }
+  return half * Math.min(1, 0.78 + (0.22 * (a - tail)) / 0.08);
+}
+
+function buildRocket(n: number, viewport: Viewport, rng: Rng): Float32Array {
+  /** 로켓의 축 좌표 (a, p)를 형상 좌표로 옮긴다. */
+  const rocketPoint = (a: number, p: number): Point => {
+    const [x, y] = rotate(a + ROCKET.shift[viewport], p, ROCKET.heading[viewport]);
+    return [x, y];
+  };
   const out = new Float32Array(n * 2);
-  const nStars = Math.round(n * 0.6);
-  const nLines = n - nStars;
+  const { half, tail, nose, window: port, fin, flame } = ROCKET;
+  const nFins = Math.round(n * 0.12);
+  const nFlame = Math.round(n * 0.32);
+  const nStars = Math.round(n * 0.06);
+  const nBody = n - nFins - nFlame - nStars;
 
-  // 별마다 넓이(r²)에 비례해 점을 나눈다.
-  const area = CONSTELLATION.map((star) => star.radius * star.radius);
-  const areaSum = area.reduce((sum, value) => sum + value, 0);
-  let next = 0;
-  CONSTELLATION.forEach((star, index) => {
-    const isLast = index === CONSTELLATION.length - 1;
-    const count = isLast ? nStars - next : Math.round((nStars * (area[index] ?? 0)) / areaSum);
-    next = fill(out, next, count, starAt(star.at[0], star.at[1], star.radius, 12 + index * 9), rng);
-  });
-
-  const segments = CONSTELLATION_LINKS.map(([from, to]) => {
-    const a = CONSTELLATION[from]?.at ?? [0, 0];
-    const b = CONSTELLATION[to]?.at ?? [0, 0];
-    return { a, b, length: Math.hypot(b[0] - a[0], b[1] - a[1]) };
-  });
-  const totalLength = segments.reduce((sum, segment) => sum + segment.length, 0);
-
-  // 선분 위에서 길이에 비례해 점을 고르되 점선 모양(켜짐/꺼짐)으로 솎는다.
-  fill(
+  let next = fill(
     out,
-    next,
-    nLines,
+    0,
+    nBody,
     (r) => {
       for (;;) {
-        let s = r() * totalLength;
-        const segment = segments.find((candidate) => {
-          if (s <= candidate.length) {
-            return true;
-          }
-          s -= candidate.length;
-          return false;
-        });
-        if (!segment || (s / DASH_PERIOD) % 1 > DASH_ON) {
-          continue;
+        const a = tail + r() * (nose - tail);
+        const p = (r() * 2 - 1) * half;
+        const inside = Math.abs(p) <= rocketHalfWidth(a) && Math.hypot(a - port.at, p) > port.radius;
+        // 한쪽(p < 0)에서 빛을 받는 것처럼 그쪽을 더 빽빽하게 남긴다.
+        if (inside && r() < 0.3 + 0.7 * (0.5 - p / (2 * half))) {
+          return rocketPoint(a, p);
         }
-        const t = s / segment.length;
-        return [
-          segment.a[0] + (segment.b[0] - segment.a[0]) * t + gauss(r) * 0.0025,
-          segment.a[1] + (segment.b[1] - segment.a[1]) * t + gauss(r) * 0.0025,
-        ];
       }
     },
     rng,
   );
-  return out;
-}
-
-/** 6 activity-4 세미나: 왼쪽 아래의 작고 빽빽한 별에서 오른쪽 위로 퍼지는 동심 호 넷. 바깥일수록 옅다. */
-function buildSeminar(n: number, rng: Rng): Float32Array {
-  const out = new Float32Array(n * 2);
-  const origin: Point = [-0.4, 0.38];
-  const radii = [0.2, 0.4, 0.6, 0.8];
-  const fade = [1, 0.7, 0.48, 0.3];
-  const heading = -42 * DEG;
-  const half = 50 * DEG;
-  const nStar = Math.round(n * 0.12);
-  const nArcs = n - nStar;
-
-  // 호 하나의 점 수는 길이(반지름)와 옅기에 비례한다.
-  const weight = radii.map((radius, i) => radius * (fade[i] ?? 1));
-  const weightSum = weight.reduce((sum, value) => sum + value, 0);
-  let next = fill(out, 0, nStar, starAt(origin[0], origin[1], 0.045), rng);
-  radii.forEach((radius, i) => {
-    const isLast = i === radii.length - 1;
-    const count = isLast ? n - next : Math.round((nArcs * (weight[i] ?? 0)) / weightSum);
-    next = fill(
-      out,
-      next,
-      count,
-      (r) => {
-        const phi = heading + (r() * 2 - 1) * half;
-        const radial = radius + gauss(r) * 0.004;
-        return [origin[0] + radial * Math.cos(phi), origin[1] + radial * Math.sin(phi)];
-      },
-      rng,
-    );
+  // 날개: 꼬리 쪽으로 갈수록 넓어지는 세모 둘
+  next = fill(
+    out,
+    next,
+    nFins,
+    (r) => {
+      for (;;) {
+        const a = fin.from + r() * (fin.to - fin.from);
+        const p = half * 0.9 + r() * (fin.reach + half * 0.1);
+        if (p <= half + (fin.reach * (fin.to - a)) / (fin.to - fin.from)) {
+          return rocketPoint(a, r() < 0.5 ? p : -p);
+        }
+      }
+    },
+    rng,
+  );
+  // 불꽃: 꼬리에서 멀수록(u 큼) 드물고 넓다.
+  next = fill(
+    out,
+    next,
+    nFlame,
+    (r) => {
+      const u = Math.pow(r(), 1.4);
+      return rocketPoint(flame.from - u * flame.length, gauss(r) * (0.016 + 0.085 * u));
+    },
+    rng,
+  );
+  ROCKET_STARS.forEach((star, index) => {
+    const count = index === ROCKET_STARS.length - 1 ? n - next : Math.round(nStars * 0.7);
+    next = fill(out, next, count, starAt(star.at[0], star.at[1], star.radius), rng);
   });
   return out;
 }
 
-/** 7 activity-5 대외활동: 궤도를 벗어나는 혜성. 궤도 호, 빽빽한 머리, 넓어지며 옅어지는 꼬리. */
-const COMET_PATH: { from: Point; control: Point; head: Point } = {
-  from: [-0.3, 0.3],
-  control: [0.05, 0.12],
-  head: [0.4, -0.3],
-};
+/**
+ * 5 activity-3 MT: 달밤의 텐트와 모닥불(다 같이 떠나서 보내는 밤).
+ * 텐트는 한쪽 면이 더 빽빽하고 문은 비워 둔다. 점 48(텐트) / 3(폴대) / 9(땅) / 16(달) / 8(별) / 12(불) / 4(불티).
+ */
+const CAMP = {
+  /** 전체가 가운데 오도록 아래로 미는 거리 */
+  dy: 0.05,
+  ground: 0.3,
+  tent: { apex: [-0.08, -0.08], left: [-0.38, 0.3], right: [0.2, 0.3] },
+  door: { top: 0.05, half: 0.07 },
+  pole: 0.07,
+  moon: { at: [0.3, -0.3], radius: 0.1, bite: { at: [0.345, -0.335], radius: 0.085 } },
+  fire: { x: 0.36, height: 0.13, half: 0.05 },
+} as const;
+const CAMP_STARS: readonly { at: Point; radius: number }[] = [
+  { at: [-0.36, -0.32], radius: 0.04 },
+  { at: [-0.02, -0.4], radius: 0.026 },
+  { at: [-0.2, -0.2], radius: 0.02 },
+  { at: [0.1, -0.2], radius: 0.016 },
+];
 
-function cometPathAt(t: number): Point {
-  const { from, control, head } = COMET_PATH;
-  const u = 1 - t;
-  return [
-    u * u * from[0] + 2 * u * t * control[0] + t * t * head[0],
-    u * u * from[1] + 2 * u * t * control[1] + t * t * head[1],
-  ];
-}
-
-function buildComet(n: number, rng: Rng): Float32Array {
+function buildCamp(n: number, rng: Rng): Float32Array {
   const out = new Float32Array(n * 2);
-  const nHead = Math.round(n * 0.2);
-  const nOrbit = Math.round(n * 0.16);
-  const nTail = n - nHead - nOrbit;
-  const head = COMET_PATH.head;
+  const { dy, ground, tent, door, pole, moon, fire } = CAMP;
+  const nPoles = Math.round(n * 0.03);
+  const nGround = Math.round(n * 0.09);
+  const nMoon = Math.round(n * 0.16);
+  const nStars = Math.round(n * 0.08);
+  const nFire = Math.round(n * 0.12);
+  const nSparks = Math.round(n * 0.04);
+  const nTent = n - nPoles - nGround - nMoon - nStars - nFire - nSparks;
+  const [ax, ay] = tent.apex;
+  const doorHeight = ground - door.top;
 
-  let next = fill(out, 0, nHead, (r) => [head[0] + gauss(r) * 0.022, head[1] + gauss(r) * 0.022], rng);
-  // 꼬리: 머리에서 멀수록(u 큼) 드물고 넓다.
-  next = fill(
+  let next = fill(
     out,
-    next,
-    nTail,
+    0,
+    nTent,
     (r) => {
-      const u = Math.pow(r(), 1.7);
-      const t = 1 - u * 0.7;
-      const [px, py] = cometPathAt(t);
-      const [qx, qy] = cometPathAt(t - 0.01);
-      const length = Math.hypot(px - qx, py - qy) || 1;
-      const spread = (0.006 + 0.075 * u) * gauss(r);
-      return [px + (-(py - qy) / length) * spread, py + ((px - qx) / length) * spread];
+      for (;;) {
+        // 세모 안의 고른 점
+        const u = Math.sqrt(r());
+        const v = r();
+        const x = (1 - u) * ax + u * ((1 - v) * tent.left[0] + v * tent.right[0]);
+        const y = (1 - u) * ay + u * ground;
+        // 문: 꼭대기 아래에서 땅까지 벌어지는 세모
+        const inDoor = y > door.top && Math.abs(x - ax) < (door.half * (y - door.top)) / doorHeight;
+        // 오른쪽 면은 그늘이라 옅다.
+        if (!inDoor && (x < ax || r() < 0.45)) {
+          return [x, y + dy];
+        }
+      }
     },
     rng,
   );
-  // 궤도: 혜성이 벗어난 얇은 타원 호
-  fill(out, next, nOrbit, (r) => ellipseAt(-0.27, 0.27, 0.3, 0.09, -32, (70 + r() * 210) * DEG, 0.003, r), rng);
+  // 폴대: 두 변이 꼭대기를 지나 조금 더 뻗는다.
+  next = fill(
+    out,
+    next,
+    nPoles,
+    (r) => {
+      const from = r() < 0.5 ? tent.left : tent.right;
+      const length = Math.hypot(ax - from[0], ay - from[1]);
+      const t = (r() * pole) / length;
+      return [ax + (ax - from[0]) * t + gauss(r) * 0.003, ay + (ay - from[1]) * t + gauss(r) * 0.003 + dy];
+    },
+    rng,
+  );
+  next = fill(out, next, nGround, (r) => [(r() * 2 - 1) * 0.48, ground + Math.abs(gauss(r)) * 0.006 + dy], rng);
+  // 달: 원에서 비켜난 원을 베어 낸 초승달
+  next = fill(
+    out,
+    next,
+    nMoon,
+    (r) => {
+      for (;;) {
+        const radius = moon.radius * Math.sqrt(r());
+        const angle = TAU * r();
+        const x = moon.at[0] + radius * Math.cos(angle);
+        const y = moon.at[1] + radius * Math.sin(angle);
+        if (Math.hypot(x - moon.bite.at[0], y - moon.bite.at[1]) > moon.bite.radius) {
+          return [x, y + dy];
+        }
+      }
+    },
+    rng,
+  );
+  const area = CAMP_STARS.reduce((sum, star) => sum + star.radius * star.radius, 0);
+  const starsEnd = next + nStars;
+  CAMP_STARS.forEach((star, index) => {
+    const share = Math.round((nStars * star.radius * star.radius) / area);
+    const count = index === CAMP_STARS.length - 1 ? starsEnd - next : Math.min(share, starsEnd - next);
+    next = fill(out, next, count, starAt(star.at[0], star.at[1] + dy, star.radius, 12 + index * 11), rng);
+  });
+  // 모닥불: 아래가 통통하고 위가 뾰족한 불꽃
+  next = fill(
+    out,
+    next,
+    nFire,
+    (r) => {
+      for (;;) {
+        const t = r();
+        const x = (r() * 2 - 1) * fire.half;
+        if (Math.abs(x) <= fire.half * 2.3 * (1 - t) * Math.sqrt(t)) {
+          return [fire.x + x, ground - t * fire.height + dy];
+        }
+      }
+    },
+    rng,
+  );
+  // 불티: 불꽃 위로 흩어지며 오른다.
+  fill(
+    out,
+    next,
+    n - next,
+    (r) => {
+      const u = r();
+      return [fire.x + gauss(r) * (0.012 + 0.04 * u), ground - fire.height - u * 0.17 + dy];
+    },
+    rng,
+  );
   return out;
 }
 
-/** 8 reviews: 큰 따옴표 한 쌍. 채운 원과, 거기서 위로 휘며 가늘어지는 꼬리. */
+/** 7 reviews: 큰 따옴표 한 쌍. 채운 원과, 거기서 위로 휘며 가늘어지는 꼬리. */
 function buildQuote(n: number, rng: Rng): Float32Array {
   const out = new Float32Array(n * 2);
   const marks = [-0.17, 0.17];
@@ -311,12 +459,61 @@ function buildQuote(n: number, rng: Rng): Float32Array {
   return out;
 }
 
-/** 9 end: 네 갈래 별과 먼지 */
+/** 9 end(마지막 판): 네 갈래 별과 먼지 */
 function buildStar(n: number, rng: Rng): Float32Array {
   const out = new Float32Array(n * 2);
   const nDust = Math.round(n * 0.14);
   const next = fill(out, 0, n - nDust, starAt(0, 0, 0.5), rng);
   fill(out, next, nDust, dustAround(0.45), rng);
+  return out;
+}
+
+/**
+ * 9 apply: 고리를 두른 행성(동아리가 늘 쓰는 표시). 둥근 몸은 한쪽이 더 빽빽해서 볼록해 보이고,
+ * 기울어진 고리는 몸 뒤로 지나가는 쪽을 비워 앞뒤가 읽힌다. 점 62(몸) / 38(고리).
+ */
+const PLANET_RADIUS = 0.27;
+const PLANET_RING = { a: 0.5, b: 0.13, tilt: -18, thick: 0.006 } as const;
+
+function buildPlanet(n: number, rng: Rng): Float32Array {
+  const out = new Float32Array(n * 2);
+  const nBody = Math.round(n * 0.62);
+  const next = fill(
+    out,
+    0,
+    nBody,
+    (r) => {
+      for (;;) {
+        const radius = PLANET_RADIUS * Math.sqrt(r());
+        const angle = TAU * r();
+        const x = radius * Math.cos(angle);
+        const y = radius * Math.sin(angle);
+        // 왼쪽 위에서 빛을 받는 것처럼 그쪽을 더 빽빽하게 남긴다.
+        if (r() < 0.3 + 0.7 * (0.5 - (x + y) / (4 * PLANET_RADIUS))) {
+          return [x, y];
+        }
+      }
+    },
+    rng,
+  );
+  const { a, b, tilt, thick } = PLANET_RING;
+  fill(
+    out,
+    next,
+    n - nBody,
+    (r) => {
+      for (;;) {
+        const phi = TAU * r();
+        const point = ellipseAt(0, 0, a, b, tilt, phi, thick, r);
+        // 고리의 뒤쪽 절반(sin < 0)은 몸에 가려진다.
+        const behind = Math.sin(phi) < 0 && Math.hypot(point[0], point[1]) < PLANET_RADIUS;
+        if (!behind) {
+          return point;
+        }
+      }
+    },
+    rng,
+  );
   return out;
 }
 
@@ -332,17 +529,17 @@ export function buildShapes(
 ): ShapeSet {
   const rng = mulberry(seed);
   const wide = viewport === 'desktop';
-  // 시안과 같은 난수 사용 순서를 지키는 네 형상(logo, orbit, pair, star)을 앞에, 새 형상을 뒤에 둔다.
-  const logo = buildLogo(n, maps.logo, rng);
+  // 난수를 쓰는 순서가 바뀌면 모든 형상의 점 자리가 달라진다. 새 형상은 뒤에 붙인다.
+  const logo = buildLogo(n, maps.logo, viewport, rng);
   const orbit = buildOrbit(n, wide, rng);
   const pair = buildPair(n, maps.alomi, maps.dalomi, rng);
   const star = buildStar(n, rng);
-  const mentor = buildMentor(n, rng);
-  const study = buildStudy(n, rng);
-  const seminar = buildSeminar(n, rng);
-  const comet = buildComet(n, rng);
   const quote = buildQuote(n, rng);
-  const shapes: ShapeSet = { logo, orbit, pair, mentor, study, seminar, comet, quote, star };
+  const planet = buildPlanet(n, rng);
+  const rocket = buildRocket(n, viewport, rng);
+  const camp = buildCamp(n, rng);
+  const galaxy = buildGalaxy(n, rng);
+  const shapes: ShapeSet = { logo, orbit, pair, rocket, camp, galaxy, quote, planet, star };
   // SHAPE_ORDER와 키가 어긋나지 않았는지 개발 중에 바로 드러나게 한다.
   SHAPE_ORDER.forEach((name) => {
     if (shapes[name].length !== n * 2) {

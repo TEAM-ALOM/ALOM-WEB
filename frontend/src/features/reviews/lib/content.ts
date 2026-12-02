@@ -1,37 +1,52 @@
+import { CLASSES } from '@/features/curriculum/lib/classes';
+
 export interface Review {
+  /** 목록에서 겹치지 않는 값: 반 slug와 가린 이름 */
+  key: string;
   quote: string;
+  /** 노션에 가려진 그대로의 이름. 예: 최O석 */
   author: string;
-  /** 반과 학번 */
-  meta: string;
+  department: string;
+  /** 수강한 반 이름 */
+  course: string;
 }
 
 export const REVIEWS_ID = 'reviews';
 export const REVIEWS_TITLE = '아롬 부원들의 이야기';
+/** 후기 하나를 보여 주는 시간(ms). 지나면 다음 후기로 저절로 넘어간다. 두 문장을 한 번 읽을 만한 길이다. */
+export const REVIEW_INTERVAL_MS = 4500;
 
-export const REVIEWS: readonly Review[] = [
-  {
-    quote: '전공 수업에서 이해 못했던 개념을 아롬 스터디에서 확실히 잡고 갈 수 있었어요.',
-    author: '회원 A',
-    meta: '주니어반 · 25학번',
-  },
-  {
-    quote: '멘토멘티 덕분에 처음 써본 React로 팀 프로젝트를 무사히 마쳤습니다.',
-    author: '회원 B',
-    meta: '시니어반 · 24학번',
-  },
-  {
-    quote: '아롬다롬 활동에서 만난 선배 덕분에 진로 고민을 많이 해결했어요.',
-    author: '회원 C',
-    meta: '주니어반 · 25학번',
-  },
-  {
-    quote: '해커톤에 나가서 처음으로 수상까지 해봤습니다. 아롬 아니었으면 못했을 도전이에요.',
-    author: '회원 D',
-    meta: '시니어반 · 23학번',
-  },
-  {
-    quote: '세미나에서 발표하면서 제가 아는 걸 설명하는 힘이 늘었어요.',
-    author: '회원 E',
-    meta: '시니어반 · 24학번',
-  },
+/**
+ * 한 화면에 읽히도록 후기의 앞쪽 몇 문장만 쓴다(뜻을 바꾸지 않게 문장 단위로 자른다).
+ * 후기 원문은 반 데이터(classes.ts)에 있고, 여기서는 어느 후기를 몇 문장 쓸지만 정한다.
+ */
+const PICKS: readonly { slug: string; author: string; sentences: number }[] = [
+  { slug: 'react', author: '지O구', sentences: 2 },
+  { slug: 'spring', author: '김O균', sentences: 1 },
+  { slug: 'python', author: '정O호', sentences: 1 },
+  { slug: 'spring', author: '홍O기', sentences: 2 },
+  { slug: 'java', author: '강O윤', sentences: 2 },
 ];
+
+const firstSentences = (text: string, count: number): string =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, count)
+    .join(' ');
+
+export const REVIEWS: readonly Review[] = PICKS.flatMap(({ slug, author, sentences }) => {
+  const info = CLASSES.find((item) => item.slug === slug);
+  const review = info?.reviews.find((item) => item.author === author);
+  if (!info || !review) {
+    return [];
+  }
+  return [
+    {
+      key: `${slug}-${author}`,
+      quote: firstSentences(review.quote, sentences),
+      author: review.author,
+      department: review.department,
+      course: info.name,
+    },
+  ];
+});

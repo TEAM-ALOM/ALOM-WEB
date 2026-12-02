@@ -9,6 +9,7 @@ const EXPECTED = [
   ['아카이브', '/archive'],
   ['아롬인들', '/member'],
   ['자주 묻는 질문', '/question'],
+  ['지원', '/#apply'],
 ];
 
 describe('SiteNav', () => {

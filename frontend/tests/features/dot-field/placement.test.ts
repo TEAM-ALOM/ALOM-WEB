@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SHAPE_ORDER } from '@/features/dot-field/lib/config';
 import type { PlateRect } from '@/features/dot-field/lib/placement';
-import { placeAll, PLACEMENTS, placeShape } from '@/features/dot-field/lib/placement';
+import { dotScaleAt, placeAll, PLACEMENTS, placeShape } from '@/features/dot-field/lib/placement';
 import type { ShapeSet } from '@/features/dot-field/lib/shapes';
 
 describe('placeShape', () => {
@@ -35,9 +35,10 @@ describe('placeAll', () => {
   const n = 3;
   const shapes = Object.fromEntries(SHAPE_ORDER.map((name) => [name, new Float32Array(n * 2)])) as ShapeSet;
   const plates: PlateRect[] = SHAPE_ORDER.map((_, i) => ({ top: i * 800, height: 800, width: 400 }));
+  const screen = { width: 400, height: 800 };
 
   it('모든 판의 점을 판 순서대로 버퍼 하나에 쓴다', () => {
-    const out = placeAll(shapes, 'mobile', plates, n);
+    const out = placeAll(shapes, 'mobile', plates, n, screen);
     expect(out).toHaveLength(SHAPE_ORDER.length * n * 2);
     SHAPE_ORDER.forEach((name, i) => {
       const place = PLACEMENTS.mobile[name];
@@ -47,7 +48,14 @@ describe('placeAll', () => {
   });
 
   it('판이 짧으면 있는 판까지만 쓴다', () => {
-    expect(placeAll(shapes, 'desktop', plates.slice(0, 2), n)).toHaveLength(2 * n * 2);
+    expect(placeAll(shapes, 'desktop', plates.slice(0, 2), n, screen)).toHaveLength(2 * n * 2);
+  });
+
+  it('점 크기 배율은 형상에 정해 둔 값이고, 정하지 않았거나 형상이 없는 번호는 1이다', () => {
+    const pair = SHAPE_ORDER.indexOf('pair');
+    expect(dotScaleAt('desktop', pair)).toBe(PLACEMENTS.desktop.pair.dot);
+    expect(dotScaleAt('desktop', 0)).toBe(1);
+    expect(dotScaleAt('desktop', SHAPE_ORDER.length)).toBe(1);
   });
 
   it('모든 형상에 두 화면의 자리가 있다', () => {

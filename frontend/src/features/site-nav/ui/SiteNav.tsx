@@ -13,7 +13,7 @@ export function SiteNav() {
     <>
       <nav
         aria-label="주요 메뉴"
-        className="fixed top-[22px] right-[2.5vw] z-30 hidden text-[15px] font-medium mix-blend-difference wide:block"
+        className="print-fade-load fixed top-[22px] right-[2.5vw] z-30 hidden text-[15px] font-medium mix-blend-difference [--print-delay:100ms] wide:block"
       >
         <ul className="flex gap-[30px]">
           {NAV_LINKS.map((link) => (

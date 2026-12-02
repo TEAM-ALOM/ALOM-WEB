@@ -2,6 +2,8 @@ import { ATTRIBUTE_STRIDE } from '../lib/attributes';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
 const FLOAT_BYTES = 4;
+/** 셰이더의 u_sparkle 배열 길이와 같아야 한다. */
+const SPARKLE_SLOTS = 3;
 
 /** 한 프레임을 그리는 데 필요한 값. 위치 계산은 셰이더가 하므로 점마다 도는 JS 코드는 없다. */
 export interface Frame {
@@ -12,9 +14,13 @@ export interface Frame {
   /** 초 */
   time: number;
   intro: number;
-  /** 첫 등장이 시작되는 점(문서 좌표) */
-  origin: readonly [number, number];
   amplitude: number;
+  /** 흩어진 별이 떠도는 반지름(CSS px). 0이면 정지 */
+  wander: number;
+  /** 형상의 점 크기 배율 [출발 판, 도착 판]. 없으면 1 */
+  dotScale?: readonly [number, number];
+  /** 첫 판의 네 갈래 별 [x, y, 반지름](문서 좌표). 셋까지만 쓴다. 비우면 움직이지 않는다. */
+  sparkles: readonly (readonly [number, number, number])[];
 }
 
 export interface Geometry {
@@ -23,6 +29,8 @@ export interface Geometry {
   /** 점마다 ATTRIBUTE_STRIDE칸 */
   attributes: Float32Array;
   pointCount: number;
+  /** 이 번호부터는 배경의 흩어진 별이다. */
+  fieldStart: number;
 }
 
 export interface DotRenderer {
@@ -91,8 +99,11 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     scroll: uniform('u_scroll'),
     time: uniform('u_time'),
     intro: uniform('u_intro'),
-    origin: uniform('u_origin'),
     amp: uniform('u_amp'),
+    fieldStart: uniform('u_fieldStart'),
+    dotScale: uniform('u_dotScale'),
+    wander: uniform('u_wander'),
+    sparkle: uniform('u_sparkle'),
     viewport: uniform('u_viewport'),
     dpr: uniform('u_dpr'),
   };
@@ -101,6 +112,8 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
   const positionBuffer = gl.createBuffer();
   const attributeBuffer = gl.createBuffer();
   let pointCount = 0;
+  let fieldStart = 0;
+  const sparkleValues = new Float32Array(SPARKLE_SLOTS * 3);
   let plateCount = 0;
   let boundFrom = -1;
   let cssWidth = 1;
@@ -133,8 +146,9 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       gl.viewport(0, 0, canvas.width, canvas.height);
     },
 
-    setGeometry({ positions, attributes, pointCount: count }) {
+    setGeometry({ positions, attributes, pointCount: count, fieldStart: start }) {
       pointCount = count;
+      fieldStart = start;
       plateCount = positions.length / (count * 2);
       boundFrom = -1;
       gl.bindVertexArray(vao);
@@ -163,8 +177,13 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       gl.uniform1f(u.scroll, frame.scrollY);
       gl.uniform1f(u.time, frame.time);
       gl.uniform1f(u.intro, frame.intro);
-      gl.uniform2f(u.origin, frame.origin[0], frame.origin[1]);
       gl.uniform1f(u.amp, frame.amplitude);
+      gl.uniform1f(u.fieldStart, fieldStart);
+      gl.uniform2f(u.dotScale, frame.dotScale?.[0] ?? 1, frame.dotScale?.[1] ?? 1);
+      gl.uniform1f(u.wander, frame.wander);
+      sparkleValues.fill(0);
+      frame.sparkles.slice(0, SPARKLE_SLOTS).forEach((sparkle, index) => sparkleValues.set(sparkle, index * 3));
+      gl.uniform3fv(u.sparkle, sparkleValues);
       gl.uniform2f(u.viewport, cssWidth, cssHeight);
       gl.uniform1f(u.dpr, dpr);
       gl.drawArrays(gl.POINTS, 0, pointCount);
