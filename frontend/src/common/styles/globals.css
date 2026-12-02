@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+/* 디자인 토큰. 컴포넌트는 여기 있는 값만 쓴다. 색은 아래 네 개뿐이라 기본 팔레트를 비운다. */
+@theme static {
+  --color-*: initial;
+  --color-paper: #000000;
+  --color-ink: #edebe6;
+  --color-dim: #8c8a85;
+  --color-rule: #2b2b2b;
+
+  /* 모바일(390px)이 기준이고 900px 이상이 데스크톱 변형이다. */
+  --breakpoint-wide: 900px;
+
+  /* 큰 글자는 화면 폭(vw)에 비례한다. */
+  --text-hero: 31vw;
+  --text-hero-wide: 17vw;
+  --text-track: 19vw;
+  --text-track-wide: 9.5vw;
+  --text-act: 35vw;
+  --text-act-long: 26vw;
+  --text-act-wide: 19vw;
+  --text-omega: 25.5vw;
+  --text-page: 14vw;
+  --text-page-wide: 7vw;
+  --text-quote: 1.5rem;
+  --text-quote-wide: 2.5rem;
+
+  --tracking-display: -0.055em;
+  --tracking-display-ko: -0.02em;
+  --tracking-omega: -0.04em;
+  --leading-display: 0.8;
+  --leading-display-ko: 1;
+}
+
+/* 글꼴 변수는 layout에서 next/font가 정한다. 값을 그대로 박아 넣어야 해서 inline. */
+@theme inline {
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --font-latin: var(--font-inter-tight), 'Pretendard Variable', sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    color-scheme: dark;
+    scroll-snap-type: y proximity;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    word-break: keep-all;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-ink);
+    color: var(--color-paper);
+  }
+}
+
+/* 하위 페이지의 가는 선 목록 */
+@utility rule-list {
+  border-bottom: 1px solid var(--color-rule);
+}
+
+@utility rule-row {
+  border-top: 1px solid var(--color-rule);
+  padding-block: 0.75rem;
+}
+
+/* 가로로 넘기는 목록의 스크롤 막대를 글자 색 체계에 맞춘다. */
+@utility scrollbar-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-dim) var(--color-paper);
+}
