@@ -55,7 +55,7 @@ common → features → views → app
 ## 6. 움직임
 
 - 움직임 줄이기 설정(`prefers-reduced-motion`)을 따른다. 자바스크립트에서는 `common/lib/display.ts`의 `REDUCED_MOTION_QUERY`로 확인한다.
-- 페이지는 `PageTransition`으로 감싼다. 떠나는 화면이 별로 흩날리고 새 화면이 나타나는 전환은 `StarGather`가 맡는다.
+- 페이지는 `PageTransition`으로 감싼다. 떠나는 화면은 바로 사라지고 새 화면이 옅은 데서 나타난다. 메뉴의 페이지끼리 옮길 때 떠나는 화면이 별로 흩날리는 것은 `StarGather`가 맡는다.
 - 스크롤에 따라 글자가 찍히는 효과는 `print-wipe`·`print-fade`, 페이지가 열릴 때 한 번 찍히는 효과는 `print-wipe-load`·`print-fade-load` 클래스를 쓴다.
 - 캔버스를 그릴 때 화소 밀도는 `pixelRatio()`로 얻는다(최대 2배). 화면 밖이거나 다 그렸으면 `requestAnimationFrame`을 멈춘다.
 
