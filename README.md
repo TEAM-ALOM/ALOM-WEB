@@ -8,8 +8,12 @@
 
 1. 이 문서: 저장소가 어떻게 나뉘어 있고 지금 어떤 상태인지
 2. [frontend/README.md](./frontend/README.md): 실행 방법, 페이지 목록, 학기마다 고치는 파일
-3. [frontend/GUIDE.md](./frontend/GUIDE.md): 코딩이 처음인 사람도 따라 할 수 있는 단계별 안내(글 고치기, 새 페이지 만들기, PR 올리기)
-4. [frontend/CONVENTIONS.md](./frontend/CONVENTIONS.md): 코드를 고칠 때 지키는 규칙
+3. [docs/guide.md](./docs/guide.md): 코딩이 처음인 사람도 따라 할 수 있는 단계별 안내(글 고치기, 새 페이지 만들기, PR 올리기)
+4. [docs/conventions.md](./docs/conventions.md): 무엇을 어디에 두는지(폴더, 문구, 새 페이지, 테스트, PR)
+5. [docs/code-style.md](./docs/code-style.md): 코드를 어떤 모양으로 쓰는지(이름, TypeScript, 컴포넌트, Tailwind, 주석)
+6. [docs/design-patterns.md](./docs/design-patterns.md): 이 코드에서 되풀이해 쓰는 짜임새
+
+문서는 모두 [docs](./docs/README.md) 폴더에 모여 있다.
 
 모집 기간이나 반 목록처럼 학기마다 바뀌는 내용은 코드를 몰라도 고칠 수 있다. `frontend/README.md`의 "학기 초에 하는 일"을 따라 하면 된다.
 
@@ -20,6 +24,7 @@
 | `frontend/` | 사이트 화면 전부. Next.js 16 · React 19 · Tailwind 4 |
 | `backend/` | FastAPI 서버. 지금 사이트가 쓰는 것은 운영진 로그인(`/api/login`)뿐이다 |
 | `.github/workflows/frontend-ci.yml` | PR마다 프런트의 형식·lint·타입·테스트·빌드를 검사한다 |
+| `docs/` | 문서 모음: 단계별 안내, 컨벤션, 코드 스타일, 디자인 패턴 |
 | `compose.yml` | 백엔드를 Docker로 띄운다 |
 
 ## 지금 상태 (2026년 12월)
@@ -73,7 +78,7 @@ uvicorn main:app --reload --port=8081
 
 동아리 운영에 쓰던 콘솔과 노션의 일을 이 사이트를 바탕으로 옮겨 올 예정이다. 아직 시작하지 않았다. 옮길 때는 아래를 따른다.
 
-- **화면**은 `frontend/src/features/`에 기능 폴더를 더해 만든다(`CONVENTIONS.md`의 "새 페이지를 만들 때"). 운영진만 쓰는 화면은 로그인 뒤에 두고, `/login`처럼 검색에 올리지 않는다.
+- **화면**은 `frontend/src/features/`에 기능 폴더를 더해 만든다(`docs/conventions.md`의 "새 페이지를 만들 때"). 운영진만 쓰는 화면은 로그인 뒤에 두고, `/login`처럼 검색에 올리지 않는다.
 - **저장해야 하는 데이터**가 생기면 `backend/`에 API를 더하고, 프런트는 `/api/...`로 부른다. 프런트의 호출 함수는 `frontend/src/common/lib/api.ts`에 있고, `next.config.ts`가 `/api/*`를 백엔드로 넘긴다.
 - **지금 파일에 있는 내용**(반, 기록, 자주 묻는 질문, 모집 안내)을 운영진이 화면에서 고치게 하려면, 그 파일을 읽는 자리를 API 호출로 바꾼다. 읽는 자리는 `features/<기능>/lib/`에 모여 있다(`findClass`, `findRecord`, `recordsOf` 등).
 - **개인정보**(이름, 학번, 연락처 등)를 사이트에서 받기 시작하면 코드보다 먼저 개인정보 처리방침(`frontend/src/features/legal/lib/content.ts`)을 고친다. 부원 명단이나 개인 연락처는 공개 페이지에 싣지 않는다.

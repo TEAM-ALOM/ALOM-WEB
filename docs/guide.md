@@ -1,7 +1,9 @@
 # 처음 고치는 사람을 위한 안내
 
 코딩을 거의 해 보지 않은 사람이 이 사이트를 고치고, 새 화면을 더하고, 올릴 수 있게 처음부터 차례로 적었다.
-규칙만 빠르게 보려면 [CONVENTIONS.md](./CONVENTIONS.md), 파일 지도는 [README.md](./README.md)를 본다.
+규칙만 빠르게 보려면 [conventions.md](./conventions.md), 코드를 쓰는 모양은 [code-style.md](./code-style.md), 파일 지도는 [frontend/README.md](../frontend/README.md)를 본다.
+
+이 문서에서 `src/...`, `tests/...`처럼 적은 길은 `frontend` 폴더를 기준으로 한다.
 
 차례
 
@@ -101,7 +103,7 @@ npm run dev        # 개발 서버를 켠다
 
 답 아래에 링크를 붙이려면 `link: { label: '커리큘럼 보기', href: '/curriculum' }`을 더한다.
 
-다른 글도 같은 방식이다. 어느 파일인지는 README의 "학기 초에 하는 일"과 "그 밖에 고칠 일이 있는 파일" 표에 있다.
+다른 글도 같은 방식이다. 어느 파일인지는 [frontend/README.md](../frontend/README.md)의 "학기 초에 하는 일"과 "그 밖에 고칠 일이 있는 파일" 표에 있다.
 
 지킬 것: 확인된 사실만 적는다. 개인 전화번호나 개인 인스타그램은 적지 않는다.
 

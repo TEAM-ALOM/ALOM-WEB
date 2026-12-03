@@ -6,8 +6,10 @@
 | 문서 | 내용 |
 | --- | --- |
 | 이 문서 | 실행 방법, 페이지와 폴더 지도, 학기마다 고치는 파일 |
-| [GUIDE.md](./GUIDE.md) | 처음 고치는 사람을 위한 단계별 안내: 준비물, 글 고치기, 새 페이지 만들기, 올리기, 자주 만나는 오류 |
-| [CONVENTIONS.md](./CONVENTIONS.md) | 코드를 고칠 때 지키는 규칙 |
+| [guide.md](../docs/guide.md) | 처음 고치는 사람을 위한 단계별 안내: 준비물, 글 고치기, 새 페이지 만들기, 올리기, 자주 만나는 오류 |
+| [conventions.md](../docs/conventions.md) | 무엇을 어디에 두는지: 폴더, 문구, 새 페이지, 테스트, PR |
+| [code-style.md](../docs/code-style.md) | 코드를 어떤 모양으로 쓰는지: 이름, TypeScript, 컴포넌트, Tailwind, 주석 |
+| [design-patterns.md](../docs/design-patterns.md) | 이 코드에서 되풀이해 쓰는 짜임새 |
 
 저장소 전체의 구성과 앞으로의 계획은 [../README.md](../README.md)에 있다.
 
