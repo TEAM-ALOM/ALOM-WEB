@@ -26,7 +26,7 @@ import { ClubList } from './ClubList';
 const PHOTO =
   'object-cover grayscale contrast-[1.15] transition-[filter,scale] duration-500 group-hover:scale-[1.03] group-hover:grayscale-0 group-focus-visible:grayscale-0';
 const CARD_TITLE =
-  'mt-3 block text-[15px] leading-snug font-semibold underline decoration-transparent underline-offset-4 group-hover:decoration-ink wide:text-lg';
+  'mt-3 block w-fit text-[15px] leading-snug font-semibold underline decoration-transparent underline-offset-4 group-hover:decoration-ink wide:text-lg';
 
 /**
  * 머리 아래의 소개와 두 묶음으로 가는 링크. 링크 옆에 실린 기록의 수를 작게 곁들인다.

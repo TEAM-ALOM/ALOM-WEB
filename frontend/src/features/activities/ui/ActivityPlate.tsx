@@ -34,7 +34,7 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
       id={activity.id}
       data-plate={`activity-${index + 1}`}
       data-plate-label={activity.label}
-      className="relative min-h-svh snap-start overflow-hidden"
+      className="relative min-h-screen-now snap-start overflow-hidden"
     >
       <h2>
         <span className="sr-only">{activity.name}</span>

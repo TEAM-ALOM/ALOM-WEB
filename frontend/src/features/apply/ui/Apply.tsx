@@ -17,7 +17,7 @@ export function Apply({ recruit = RECRUIT }: { recruit?: Recruit }) {
       id={APPLY_ID}
       data-plate="apply"
       data-plate-label={TITLE}
-      className="relative min-h-svh snap-start overflow-hidden"
+      className="relative min-h-screen-now snap-start overflow-hidden"
     >
       <PlateLabel>{TITLE}</PlateLabel>
       <p

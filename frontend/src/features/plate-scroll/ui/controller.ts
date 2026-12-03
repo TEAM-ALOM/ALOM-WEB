@@ -2,7 +2,7 @@ import { REDUCED_MOTION_QUERY, wheelUnit } from '@/common/lib/display';
 import { focusTarget, hashTargetOf, isSamePage, plainLinkOf, pushHash } from '@/common/lib/links';
 import { PLATE_SELECTOR } from '@/common/lib/site';
 
-import type { PlateSpan, WheelSample } from '../lib/paging';
+import type { Place, PlateSpan, WheelSample } from '../lib/paging';
 import {
   canRetarget,
   easeIn,
@@ -20,6 +20,7 @@ import {
   keyDirection,
   PAGE_DURATION_MS,
   pageTarget,
+  placeOf,
   plateTopOf,
   PULL_COMMIT_PX,
   RELEASE_DURATION_MS,
@@ -29,7 +30,9 @@ import {
   SETTLE_IDLE_MS,
   startsGesture,
   swipeDirection,
+  topOfPlace,
 } from '../lib/paging';
+import { savePlace, takeReturnPlace } from '../lib/returnPlace';
 
 /** 메뉴로 판을 건너뛰는 동안 html에 붙는 표시. 판과 점 캔버스가 이 동안 투명해진다(globals.css). */
 const JUMP_ATTRIBUTE = 'data-plate-jump';
@@ -58,10 +61,12 @@ interface Drag {
 
 /**
  * 휠 동작 하나. pulling은 아직 넘길 만큼 밀지 않은 상태(판은 움직이지 않는다), paged는 이미 넘겨서 남은 관성을
- * 삼키는 상태, native는 브라우저 스크롤에 맡긴 상태(끝, 화면보다 긴 판 안)다.
+ * 삼키는 상태다. 넘어갈 판이 없는 끝에서 민 것도 paged로 두고 삼킨다(상자 밖으로 넘기면 문서가 끌린다).
  */
 interface WheelGesture {
-  state: 'pulling' | 'paged' | 'native';
+  state: 'pulling' | 'paged';
+  /** 넘긴 방향(1 아래, -1 위). 아직 넘기지 않았으면 0. 관성 도중에 반대로 밀면 새 동작으로 센다. */
+  direction: 1 | -1 | 0;
   /** 기준이 되는 판의 자리(scrollY). 여기서 다음 판을 고른다. */
   start: number;
   /** 쌓인 deltaY(px) */
@@ -88,13 +93,13 @@ interface Glide {
  * - 스페이스, PageDown/PageUp, 화살표: 한 판.
  * - 같은 페이지의 앵커 링크(메뉴): 옆 판이면 넘길 때처럼 흘러가고, 판을 건너뛰면 가는 쪽으로 미끄러지며 흐려졌다가 도착할 자리로 들어오며 드러난다.
  * - 그 밖의 스크롤(스크롤바, 화면 크기 변경, 끝에서의 브라우저 스크롤)이 판 사이에 멈추면 가까운 판으로 데려간다.
- * 넘어갈 판이 없거나 화면보다 긴 판 안에서는 브라우저 스크롤에 맡긴다.
+ * 화면보다 긴 판 안에서는 남은 내용만큼 먼저 움직이고, 넘어갈 판이 없는 끝에서는 입력을 삼킨다(상자 밖으로 넘기면 문서가 끌린다).
  *
  * 켜져 있는 동안에는 CSS scroll-snap을 꺼 둔다. 넘길 때마다 껐다 켜면, 다시 켜는 순간 브라우저가
  * 제 기준으로 다시 맞추면서 방금 떠나온 판으로 되돌리는 일이 있었다. 위치를 정하는 것이 둘이면 서로 싸운다.
  * 움직임 줄이기 설정이면 아무것도 하지 않고 CSS scroll-snap에 맡긴다. 돌려주는 함수는 정리용이다.
  */
-export function startPlateScroll(): () => void {
+export function startPlateScroll(scroller: HTMLElement): () => void {
   const root = document.documentElement;
   const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
   let raf = 0;
@@ -109,18 +114,55 @@ export function startPlateScroll(): () => void {
   let drag: Drag | null = null;
   /** 방금 초점을 받은 판 안의 요소. 그 초점 때문에 브라우저가 스크롤한 자리를 정리할 때만 본다. */
   let focused: HTMLElement | null = null;
+  /** 스크롤바를 마우스로 잡고 있는 중 */
+  let gripped = false;
+  /** 마지막으로 멈춘 자리. 화면 크기가 바뀌면 여기로 다시 맞추고, 홈을 떠났다 돌아오면 여기서 다시 연다. */
+  let place: Place | null = null;
+
+  // 스크롤하는 것은 문서가 아니라 판을 담은 상자다(common/lib/scroller.ts에 까닭이 있다).
+  const scrollTop = (): number => scroller.scrollTop;
+  const scrollTo = (top: number): void => {
+    scroller.scrollTop = top;
+  };
+  const viewHeight = (): number => scroller.clientHeight;
+  /** 요소의 윗변이 상자의 내용 안에서 놓인 자리(px). scrollTop과 같은 기준이다. */
+  const topOf = (element: Element): number =>
+    element.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 
   const readPlates = (): PlateSpan[] =>
-    Array.from(document.querySelectorAll<HTMLElement>(PLATE_SELECTOR), (plate) => {
-      const rect = plate.getBoundingClientRect();
-      return { top: rect.top + window.scrollY, height: rect.height };
-    });
+    Array.from(scroller.querySelectorAll<HTMLElement>(PLATE_SELECTOR), (plate) => ({
+      top: topOf(plate),
+      height: plate.getBoundingClientRect().height,
+    }));
 
   const within = (target: EventTarget | null, selector: string): boolean =>
     target instanceof Element && target.closest(selector) !== null;
 
-  const holdSnap = () => root.style.setProperty('scroll-snap-type', 'none');
-  const releaseSnap = () => root.style.removeProperty('scroll-snap-type');
+  /** 멈춘 자리를 기억한다. */
+  function remember(): void {
+    place = placeOf(readPlates(), scrollTop());
+    if (place) {
+      savePlace(place);
+    }
+  }
+
+  /**
+   * 화면 크기가 바뀌면 판의 높이가 달라져 같은 scrollTop이 판 사이가 된다(폰을 돌릴 때, 주소창이 접히거나 펴질 때).
+   * 미끄러져 돌아가는 것을 보이지 않고 보던 판에 바로 다시 맞춘다. 움직이는 중이면 끝난 뒤 scheduleSettle이 정리한다.
+   */
+  function reanchor(): void {
+    if (motionQuery.matches || !place || glide || drag || jumpTimer) {
+      scheduleSettle();
+      return;
+    }
+    const top = topOfPlace(readPlates(), place, viewHeight());
+    if (top !== null && Math.abs(top - scrollTop()) > EPSILON) {
+      scrollTo(top);
+    }
+  }
+
+  const holdSnap = () => scroller.style.setProperty('scroll-snap-type', 'none');
+  const releaseSnap = () => scroller.style.removeProperty('scroll-snap-type');
 
   /** 이벤트를 삼킨다. 브라우저가 취소를 받아 주지 않는 이벤트는 그대로 둔다. */
   function swallow(event: Event): void {
@@ -139,17 +181,18 @@ export function startPlateScroll(): () => void {
     stopGlide();
     window.clearTimeout(settleTimer);
     focused = null;
-    const current: Glide = { kind, from: window.scrollY, goal: target, startedAt: performance.now(), duration };
+    const current: Glide = { kind, from: scrollTop(), goal: target, startedAt: performance.now(), duration };
     glide = current;
     const step = (now: number) => {
       const progress = glideProgress(current.startedAt, now, duration);
-      window.scrollTo(0, current.from + (target - current.from) * ease(progress));
+      scrollTo(current.from + (target - current.from) * ease(progress));
       if (progress < 1) {
         raf = requestAnimationFrame(step);
         return;
       }
       raf = 0;
       glide = null;
+      remember();
       // 넘어가는 동안 조금 밀다 만 것은 도착한 판에서 새로 센다. 손을 뗐으면 곧 정리된다.
       if (gesture?.state === 'pulling') {
         gesture.start = target;
@@ -163,13 +206,13 @@ export function startPlateScroll(): () => void {
 
   /** 새 휠 동작을 연다. 기준은 늘 판의 자리다: 넘어가는 중이면 가고 있는 판, 아니면 지금 자리. */
   function openGesture(notch: boolean): WheelGesture {
-    let start = window.scrollY;
+    let start = scrollTop();
     if (glide?.kind === 'settle') {
       stopGlide();
     } else if (glide) {
       start = glide.goal;
     }
-    return { state: 'pulling', start, pulled: 0, threshold: notch ? 0 : PULL_COMMIT_PX };
+    return { state: 'pulling', direction: 0, start, pulled: 0, threshold: notch ? 0 : PULL_COMMIT_PX };
   }
 
   function onWheel(event: WheelEvent): void {
@@ -187,7 +230,7 @@ export function startPlateScroll(): () => void {
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
       // 가로 스크롤과 delta 0은 넘기지 않는다. 다만 세로 동작이 이어지는 중에 섞여 든 것은 삼킨다.
       // 하나라도 그냥 보내면 브라우저가 그 동작의 나머지 이벤트를 취소할 수 없게 만들 수 있고, 그러면 관성이 직접 스크롤한다.
-      if (gesture && gesture.state !== 'native' && previous && !startsGesture(previous, sample)) {
+      if (gesture && previous && !startsGesture(previous, sample)) {
         swallow(event);
         // 시각만 잇는다. 이 이벤트 때문에 동작이 끊긴 것으로 읽히면 안 된다.
         previous = { time: sample.time, size: previous.size };
@@ -198,16 +241,16 @@ export function startPlateScroll(): () => void {
     const surge = !first && isSurge(before, previous, sample);
     before = first ? null : previous;
     previous = sample;
+    // 관성은 방향을 바꾸지 않는다. 넘긴 뒤(또는 끝에서 민 뒤)에 반대로 들어오면 손으로 되돌린 것이다.
+    // 이것을 앞 동작의 관성으로 삼키면, 맨 아래에서 더 내리다가 곧바로 올릴 때 아무 일도 일어나지 않는다.
+    const turned = gesture?.state === 'paged' && gesture.direction === (event.deltaY > 0 ? -1 : 1);
     // 이미 넘긴 동작의 관성 도중에 손으로 다시 밀면 새 동작으로 센다.
-    if (first || !gesture || (surge && gesture.state === 'paged')) {
+    if (first || !gesture || turned || (surge && gesture.state === 'paged')) {
       // 휠 한 칸인지는 한참 쉬었다 온 첫 이벤트로만 가린다. 관성 도중의 큰 이벤트는 한 칸이 아니다.
       const notch = first && (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL || isNotch(sample));
       gesture = openGesture(notch);
     }
     const current = gesture;
-    if (current.state === 'native') {
-      return;
-    }
     if (current.state === 'paged') {
       // 넘긴 뒤에 이어지는 관성은 삼킨다. 그러지 않으면 한 번 밀었는데 여러 판이 넘어간다.
       swallow(event);
@@ -223,10 +266,11 @@ export function startPlateScroll(): () => void {
         return;
       }
       current.state = 'paged';
+      current.direction = direction;
       const progress = glideProgress(glide.startedAt, performance.now(), glide.duration);
-      const turned = direction !== (glide.goal >= glide.from ? 1 : -1);
-      const target = canRetarget(progress, turned)
-        ? pageTarget(readPlates(), glide.goal, window.innerHeight, direction)
+      const reversed = direction !== (glide.goal >= glide.from ? 1 : -1);
+      const target = canRetarget(progress, reversed)
+        ? pageTarget(readPlates(), glide.goal, viewHeight(), direction)
         : null;
       if (target !== null) {
         glideTo(target, PAGE_DURATION_MS, easePage, 'page');
@@ -234,19 +278,19 @@ export function startPlateScroll(): () => void {
       return;
     }
 
-    const target = pageTarget(readPlates(), current.start, window.innerHeight, direction);
-    if (target === null) {
-      // 넘어갈 판이 없는 끝이거나 화면보다 긴 판 안이다. 멈춘 뒤의 자리는 onScroll이 살핀다.
-      current.state = 'native';
-      window.clearTimeout(restTimer);
-      restTimer = 0;
-      return;
-    }
+    const target = pageTarget(readPlates(), current.start, viewHeight(), direction);
     swallow(event);
     window.clearTimeout(restTimer);
     restTimer = 0;
+    if (target === null) {
+      // 넘어갈 판이 없는 끝이다. 남은 관성까지 삼킨다.
+      current.state = 'paged';
+      current.direction = direction;
+      return;
+    }
     if (enough) {
       current.state = 'paged';
+      current.direction = direction;
       glideTo(target, PAGE_DURATION_MS, easePage, 'page');
       return;
     }
@@ -271,7 +315,7 @@ export function startPlateScroll(): () => void {
       mode: jumpTimer ? 'ignored' : moving ? 'queued' : 'pending',
       startX: touch.clientX,
       startY: touch.clientY,
-      startScroll: moving && glide ? glide.goal : window.scrollY,
+      startScroll: moving && glide ? glide.goal : scrollTop(),
       lastY: touch.clientY,
       lastTime: event.timeStamp,
       velocity: 0,
@@ -302,8 +346,15 @@ export function startPlateScroll(): () => void {
     }
     if (drag.mode === 'pending') {
       const vertical = Math.abs(dy) > Math.abs(drag.startX - touch.clientX);
-      const target = vertical ? pageTarget(readPlates(), drag.startScroll, window.innerHeight, dy > 0 ? 1 : -1) : null;
-      // 가로로 끄는 것, 넘어갈 판이 없는 끝, 화면보다 긴 판 안은 브라우저에 맡긴다.
+      const target = vertical ? pageTarget(readPlates(), drag.startScroll, viewHeight(), dy > 0 ? 1 : -1) : null;
+      if (vertical && target === null && dy > 0 && event.cancelable) {
+        // 마지막 판에서 더 내리려는 것이다. 브라우저에 넘기면 문서가 끌려 올라가며 주소창과 앱의 위아래 띠가 움직이고,
+        // 화면 높이가 바뀌어 그 뒤로 판이 맞지 않는다. 받지 않고 버린다.
+        drag.mode = 'ignored';
+        event.preventDefault();
+        return;
+      }
+      // 가로로 끄는 것(기록 줄)과 첫 판에서 아래로 당기는 것(당겨서 새로고침)은 브라우저에 맡긴다.
       if (target === null || !event.cancelable) {
         drag.mode = 'native';
         return;
@@ -314,7 +365,7 @@ export function startPlateScroll(): () => void {
     event.preventDefault();
     track(touch.clientY, event.timeStamp);
     // 끄는 동안에는 손가락을 그대로 따라간다.
-    window.scrollTo(0, drag.startScroll + dy);
+    scrollTo(drag.startScroll + dy);
   }
 
   /** 끄는 속도를 잰다(px/ms, 아래로 스크롤하는 쪽이 +). */
@@ -339,8 +390,7 @@ export function startPlateScroll(): () => void {
     }
     if (current?.mode === 'queued') {
       const direction = swipeDirection(current.startY - current.lastY, velocity);
-      const target =
-        direction === 0 ? null : pageTarget(readPlates(), current.startScroll, window.innerHeight, direction);
+      const target = direction === 0 ? null : pageTarget(readPlates(), current.startScroll, viewHeight(), direction);
       // 톡 친 것이면 가던 판으로 그대로 간다.
       if (target !== null && Math.abs(target - current.startScroll) > EPSILON) {
         glideTo(target, PAGE_DURATION_MS, easePage, 'page');
@@ -353,10 +403,10 @@ export function startPlateScroll(): () => void {
       return;
     }
     const plates = readPlates();
-    const direction = swipeDirection(window.scrollY - current.startScroll, velocity);
-    const target = direction === 0 ? null : pageTarget(plates, current.startScroll, window.innerHeight, direction);
+    const direction = swipeDirection(scrollTop() - current.startScroll, velocity);
+    const target = direction === 0 ? null : pageTarget(plates, current.startScroll, viewHeight(), direction);
     glideTo(
-      target ?? restingTop(plates, window.scrollY, window.innerHeight),
+      target ?? restingTop(plates, scrollTop(), viewHeight()),
       RELEASE_DURATION_MS,
       easeOut,
       target === null ? 'settle' : 'page',
@@ -384,9 +434,9 @@ export function startPlateScroll(): () => void {
       return;
     }
     const paging = glide?.kind === 'page' ? glide : null;
-    const target = pageTarget(readPlates(), paging ? paging.goal : window.scrollY, window.innerHeight, direction);
+    const target = pageTarget(readPlates(), paging ? paging.goal : scrollTop(), viewHeight(), direction);
     if (target === null) {
-      // 넘어갈 판이 없거나 긴 판 안이다. 브라우저가 스크롤하고, 멈춘 뒤의 자리는 onScroll이 살핀다.
+      // 넘어갈 판이 없는 끝이다.
       return;
     }
     event.preventDefault();
@@ -418,12 +468,12 @@ export function startPlateScroll(): () => void {
     window.clearTimeout(settleTimer);
     window.clearTimeout(jumpTimer);
     gesture = null;
-    const travel = (target > window.scrollY ? 1 : -1) * window.innerHeight * JUMP_TRAVEL;
+    const travel = (target > scrollTop() ? 1 : -1) * viewHeight() * JUMP_TRAVEL;
     root.setAttribute(JUMP_ATTRIBUTE, '');
-    glideTo(window.scrollY + travel, JUMP_FADE_MS, easeIn, 'page');
+    glideTo(scrollTop() + travel, JUMP_FADE_MS, easeIn, 'page');
     jumpTimer = window.setTimeout(() => {
       stopGlide();
-      window.scrollTo(0, target - travel);
+      scrollTo(target - travel);
       cancelJump();
       glideTo(target, JUMP_ARRIVE_MS, easeOut, 'page');
     }, JUMP_FADE_MS);
@@ -443,7 +493,7 @@ export function startPlateScroll(): () => void {
     const anchor = hashTargetOf(url);
     let target: number | null;
     if (url.hash.length > 1) {
-      target = anchor ? plateTopOf(plates, anchor.getBoundingClientRect().top + window.scrollY) : null;
+      target = anchor ? plateTopOf(plates, topOf(anchor)) : null;
     } else {
       // 해시 없이 지금 페이지로 가는 링크(로고)는 맨 위로 간다.
       target = plates[0]?.top ?? null;
@@ -458,9 +508,9 @@ export function startPlateScroll(): () => void {
       // 한 박자 늦춘다: 메뉴(dialog)는 닫히면서 초점을 메뉴 버튼으로 되돌리므로, 그 뒤에 옮겨야 남는다.
       window.requestAnimationFrame(() => focusTarget(anchor));
     }
-    if (isFarJump(window.scrollY, target, window.innerHeight)) {
+    if (isFarJump(scrollTop(), target, viewHeight())) {
       jumpTo(target);
-    } else if (Math.abs(target - window.scrollY) > EPSILON) {
+    } else if (Math.abs(target - scrollTop()) > EPSILON) {
       cancelJump();
       gesture = null;
       glideTo(target, PAGE_DURATION_MS, easePage, 'page');
@@ -478,22 +528,40 @@ export function startPlateScroll(): () => void {
     if (motionQuery.matches || glide || drag || jumpTimer) {
       return;
     }
+    if (gripped) {
+      // 스크롤바를 잡은 채 잠깐 멈춘 것이다. 여기서 판으로 데려가면 손과 싸운다. 놓은 뒤에 정리한다.
+      scheduleSettle();
+      return;
+    }
     const plates = readPlates();
-    let target = restingTop(plates, window.scrollY, window.innerHeight);
+    let target = restingTop(plates, scrollTop(), viewHeight());
     // Tab으로 다음 판의 링크에 초점이 가면 브라우저는 그 링크가 겨우 보일 만큼만 스크롤한다.
     // 그 자리에서 가까운 판은 앞 판이라, 그대로 돌려보내면 초점이 화면 밖에 남는다. 초점이 든 판으로 간다.
     if (focused && focused === document.activeElement) {
-      const rect = focused.getBoundingClientRect();
-      target = focusRest(plates, target, rect.top + window.scrollY, rect.height, window.innerHeight);
+      target = focusRest(plates, target, topOf(focused), focused.getBoundingClientRect().height, viewHeight());
     }
     focused = null;
-    if (Math.abs(target - window.scrollY) > EPSILON) {
+    if (Math.abs(target - scrollTop()) > EPSILON) {
       glideTo(target, RETURN_DURATION_MS, easeOut, 'settle');
+    } else {
+      remember();
     }
   }
 
   const onScroll = () => {
     if (!glide && !motionQuery.matches) {
+      scheduleSettle();
+    }
+  };
+
+  // 스크롤바를 누르면 상자 자신이 눌린 것으로 온다(내용을 누르면 그 안의 요소가 대상이다).
+  const onGrip = (event: MouseEvent) => {
+    gripped = event.target === scroller;
+  };
+  // 스크롤바에서 뗀 것은 mouseup으로 오지 않는 브라우저가 있어서, 버튼이 떨어진 채 움직이는 것으로도 안다.
+  const onRelease = (event: MouseEvent) => {
+    if (gripped && event.buttons === 0) {
+      gripped = false;
       scheduleSettle();
     }
   };
@@ -526,13 +594,25 @@ export function startPlateScroll(): () => void {
   window.addEventListener('touchcancel', onTouchCancel);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('click', onClick, { capture: true });
-  window.addEventListener('scroll', onScroll, { passive: true });
+  scroller.addEventListener('scroll', onScroll, { passive: true });
+  scroller.addEventListener('mousedown', onGrip);
+  window.addEventListener('mouseup', onRelease);
+  window.addEventListener('mousemove', onRelease, { passive: true });
   window.addEventListener('focusin', onFocusIn);
-  window.addEventListener('resize', scheduleSettle);
+  // 테스트 환경(jsdom)에는 ResizeObserver가 없다.
+  const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reanchor);
+  resizeObserver?.observe(scroller);
   motionQuery.addEventListener('change', onMotionChange);
+  // 뒤로 가기로 돌아온 것이면 보던 판에서 연다. 주소에 메뉴로 갔던 자리(#apply)가 남아 있어도 마지막에 보던 판이 먼저다.
+  const returned = takeReturnPlace();
+  const returnTop = returned ? topOfPlace(readPlates(), returned, viewHeight()) : null;
+  if (returnTop !== null) {
+    scrollTo(returnTop);
+  }
+  remember();
   if (!motionQuery.matches) {
     holdSnap();
-    // 새로 고침으로 판 사이에서 시작했을 수 있다.
+    // 주소의 자리(#apply)로 열렸으면 판 사이에서 시작했을 수 있다.
     scheduleSettle();
   }
 
@@ -549,9 +629,12 @@ export function startPlateScroll(): () => void {
     window.removeEventListener('touchcancel', onTouchCancel);
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('click', onClick, { capture: true });
-    window.removeEventListener('scroll', onScroll);
+    scroller.removeEventListener('scroll', onScroll);
+    scroller.removeEventListener('mousedown', onGrip);
+    window.removeEventListener('mouseup', onRelease);
+    window.removeEventListener('mousemove', onRelease);
     window.removeEventListener('focusin', onFocusIn);
-    window.removeEventListener('resize', scheduleSettle);
+    resizeObserver?.disconnect();
     motionQuery.removeEventListener('change', onMotionChange);
   };
 }

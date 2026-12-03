@@ -51,7 +51,7 @@ const SURGE_MARGIN = 2;
 export const EPSILON = 1;
 
 export interface PlateSpan {
-  /** 문서 기준 top (px) */
+  /** 판을 담은 상자의 내용 기준 top (px) */
   top: number;
   height: number;
 }
@@ -124,7 +124,7 @@ export function isSurge(before: WheelSample | null, previous: WheelSample | null
 }
 
 /**
- * 초점을 받은 요소(문서 기준 top, 높이 height)가 보이도록 멈출 자리.
+ * 초점을 받은 요소(상자의 내용 기준 top, 높이 height)가 보이도록 멈출 자리.
  * rest(가까운 판의 자리)에서 요소가 다 보이면 rest 그대로다. 아니면 요소가 든 판으로 간다:
  * 판이 화면보다 길면 그 안에서 요소가 가운데 오도록 하되 판을 벗어나지 않는다.
  */
@@ -182,10 +182,19 @@ export function keyDirection(key: string, shiftKey: boolean): 1 | -1 | 0 {
   return 0;
 }
 
+/** 화면보다 긴 판 안에서 한 번에 넘기는 거리(화면 높이에 대한 비율). 앞 화면의 끝이 조금 남아서 이어 읽을 수 있다. */
+const LONG_PLATE_STEP = 0.85;
 /**
- * 지금 위치에서 direction(1 아래, -1 위)으로 넘어갈 판의 top을 준다.
- * null이면 직접 넘기지 않고 브라우저 스크롤에 맡긴다: 넘어갈 판이 없거나,
- * 지금 판이 화면보다 길어 그 방향으로 아직 볼 내용이 남은 경우다.
+ * 판이 화면보다 이만큼(px)까지 긴 것은 긴 판으로 보지 않는다. 넘치는 것은 판 아래쪽 여백의 일부라 가려져도 잃는 것이 없다.
+ * 긴 판으로 보면 그 몇 px을 움직이는 데 한 번을 쓰게 돼서, 밀었는데 넘어가지 않은 것처럼 보인다.
+ */
+const LONG_PLATE_SLACK = 12;
+
+/**
+ * 지금 위치에서 direction(1 아래, -1 위)으로 넘어갈 자리를 준다. null이면 넘어갈 판이 없는 끝이다.
+ * 화면보다 긴 판(작은 폰의 커리큘럼 판) 안에서는 그 판의 남은 내용을 먼저 보인다. 남은 것이 한 화면 안이면
+ * 판의 끝(또는 처음)으로, 더 길면 LONG_PLATE_STEP만큼 간다. 예전에는 긴 판을 브라우저 스크롤에 맡겼는데,
+ * 폰에서는 그 판에서만 걸리지 않고 자유롭게 스크롤돼서 고장으로 보였다.
  */
 export function pageTarget(
   plates: readonly PlateSpan[],
@@ -203,21 +212,27 @@ export function pageTarget(
   if (!current) {
     return null;
   }
-  const bottom = current.top + current.height;
+  const step = viewportHeight * LONG_PLATE_STEP;
   if (direction === 1) {
-    const hasMore = bottom > scrollY + viewportHeight + EPSILON;
-    return hasMore ? null : (plates[index + 1]?.top ?? null);
+    // 판의 끝이 화면 아래에 닿는 자리까지 남은 거리
+    const rest = current.top + current.height - viewportHeight - scrollY;
+    if (rest > LONG_PLATE_SLACK) {
+      return scrollY + (rest <= viewportHeight ? rest : step);
+    }
+    return plates[index + 1]?.top ?? null;
   }
-  // 판 중간에 있으면 그 판의 처음으로, 처음에 있으면 앞 판으로 간다.
-  if (scrollY > current.top + EPSILON) {
-    return current.height > viewportHeight + EPSILON ? null : current.top;
+  // 판 중간에 있으면 그 판의 처음 쪽으로, 처음에 있으면 앞 판으로 간다.
+  const passed = scrollY - current.top;
+  if (passed > EPSILON) {
+    return scrollY - (passed <= viewportHeight ? passed : step);
   }
   const before = plates[index - 1];
   if (!before) {
     return null;
   }
   // 앞 판이 화면보다 길면 그 판의 끝이 보이는 자리로 간다.
-  return Math.max(before.top, before.top + before.height - viewportHeight);
+  const over = before.height - viewportHeight;
+  return over > LONG_PLATE_SLACK ? before.top + over : before.top;
 }
 
 /**
@@ -226,6 +241,34 @@ export function pageTarget(
  */
 export function canRetarget(progress: number, turned: boolean): boolean {
   return turned || progress >= QUEUE_AFTER;
+}
+
+/** 놓인 자리: 몇 번째 판에서 얼마나 내려갔는지(px). 화면 크기가 바뀌면 판의 top이 달라지므로 scrollY 대신 이것으로 기억한다. */
+export interface Place {
+  plate: number;
+  offset: number;
+}
+
+/** scrollY가 놓인 자리. 판이 없으면 null. 첫 판보다 위면 첫 판의 처음으로 본다. */
+export function placeOf(plates: readonly PlateSpan[], scrollY: number): Place | null {
+  let index = plates.length > 0 ? 0 : -1;
+  for (let i = 1; i < plates.length; i++) {
+    if ((plates[i]?.top ?? Infinity) <= scrollY + EPSILON) {
+      index = i;
+    }
+  }
+  const plate = plates[index];
+  return plate ? { plate: index, offset: Math.max(0, scrollY - plate.top) } : null;
+}
+
+/** 기억해 둔 자리의 scrollY. 그 판이 없으면 null. 판이 짧아졌으면 판의 끝이 보이는 자리를 넘지 않는다. */
+export function topOfPlace(plates: readonly PlateSpan[], place: Place, viewportHeight: number): number | null {
+  const plate = plates[place.plate];
+  if (!plate) {
+    return null;
+  }
+  const last = Math.max(plate.top, plate.top + plate.height - viewportHeight);
+  return Math.min(plate.top + place.offset, last);
 }
 
 /** scrollY가 들어 있는 판의 top. 어느 판에도 들어 있지 않으면 null. */

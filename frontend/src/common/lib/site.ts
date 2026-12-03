@@ -32,3 +32,5 @@ export const MAIN_ID = 'main';
 
 /** 홈의 판 하나. 판 넘기기, 점 그림, 판 이름표가 이것으로 판을 찾는다. 판이 있는 페이지는 홈뿐이다. */
 export const PLATE_SELECTOR = 'section[data-plate]';
+/** 홈에서 판을 담고 스크롤하는 상자(PlateScroller). 홈에서는 문서가 아니라 이 상자가 스크롤한다. */
+export const PLATE_SCROLLER_ATTRIBUTE = 'data-plate-scroller';

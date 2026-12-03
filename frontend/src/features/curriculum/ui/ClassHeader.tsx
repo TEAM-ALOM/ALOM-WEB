@@ -36,7 +36,7 @@ export function ClassHeader({ info }: { info: ClassInfo }) {
       </nav>
       {/* 메인의 반 이름에서 이어져 커지는 제목이라, 열릴 때 따로 찍히는 연출은 두지 않는다. */}
       <ViewTransition name={classTitleTransition(info.slug)} share={CLASS_TITLE_SHARE} default="none">
-        <ClassName as="h1" name={info.name} className={`pb-[0.1em] ${heroSize(info.name)}`} />
+        <ClassName as="h1" name={info.name} className={`w-fit pb-[0.1em] ${heroSize(info.name)}`} />
       </ViewTransition>
       <dl className="print-fade-load mt-7 flex flex-wrap gap-x-9 gap-y-3 text-[15px] [--print-delay:300ms] wide:mt-10 wide:text-[17px]">
         {meta.map((item) => (

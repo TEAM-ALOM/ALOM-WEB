@@ -1,5 +1,6 @@
 import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
 import { clamp01 } from '@/common/lib/math';
+import { onPageScroll, pageScrollTop } from '@/common/lib/scroller';
 import { PLATE_SELECTOR } from '@/common/lib/site';
 
 import { buildAttributes } from '../lib/attributes';
@@ -69,6 +70,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let sparkles: [number, number, number][] = [];
   let fieldStart = 0;
   let cssSize = { width: 0, height: 0, dpr: 0 };
+  /** 마지막으로 점을 놓았을 때의 판과 캔버스 배치. 같으면 다시 놓지 않는다. */
+  let placedLayout = '';
 
   const resizeObserver = new ResizeObserver(() => {
     dirty = true;
@@ -91,16 +94,24 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       return;
     }
     plates = Array.from(document.querySelectorAll<HTMLElement>(PLATE_SELECTOR));
+    const scrolled = pageScrollTop();
     const rects: PlateRect[] = plates.map((plate) => {
       const rect = plate.getBoundingClientRect();
       const room = plate.querySelector(ROOM_SELECTOR)?.getBoundingClientRect();
       return {
-        top: rect.top + window.scrollY,
+        top: rect.top + scrolled,
         height: rect.height,
         width: rect.width,
-        ...(room && room.height > 0 ? { room: { top: room.top + window.scrollY, height: room.height } } : {}),
+        ...(room && room.height > 0 ? { room: { top: room.top + scrolled, height: room.height } } : {}),
       };
     });
+    // 크기 변경 이벤트는 놓인 자리가 그대로여도 온다(폰의 주소창, 앱 안 브라우저의 위아래 띠가 움직일 때 잇달아 온다).
+    // 판과 캔버스가 그대로면 모든 점의 자리를 다시 계산하지 않는다.
+    const layout = JSON.stringify([rects, canvas.clientWidth, canvas.clientHeight, window.innerWidth]);
+    if (layout === placedLayout) {
+      return;
+    }
+    placedLayout = layout;
     tops = rects.map((rect) => rect.top);
     viewport = viewportFor(window.innerWidth);
     const settings = SETTINGS[viewport];
@@ -137,7 +148,7 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       applyCanvasSize();
       rebuild();
     }
-    const goal = plateAt(tops, window.scrollY);
+    const goal = plateAt(tops, pageScrollTop());
     if (goal === null) {
       return;
     }
@@ -219,12 +230,13 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       return;
     }
     cssSize = { width: 0, height: 0, dpr: 0 };
+    placedLayout = '';
     lost = false;
     dirty = true;
     schedule();
   };
 
-  window.addEventListener('scroll', onScroll, { passive: true });
+  const offScroll = onPageScroll(onScroll);
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibility);
   motionQuery.addEventListener('change', onMotionChange);
@@ -237,7 +249,7 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     cancelAnimationFrame(raf);
     raf = 0;
     resizeObserver.disconnect();
-    window.removeEventListener('scroll', onScroll);
+    offScroll();
     window.removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisibility);
     motionQuery.removeEventListener('change', onMotionChange);

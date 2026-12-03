@@ -30,7 +30,7 @@ function ClassCard({ info }: { info: ClassInfo }) {
         />
         {/* 누르면 이 이름이 상세 페이지의 제목으로 이어지며 커진다. 홈의 반 이름과 같은 전환 이름이다. */}
         <ViewTransition name={classTitleTransition(info.slug)} share={CLASS_TITLE_SHARE} default="none">
-          <span className="mt-1 block text-[17px] leading-[1.3] font-semibold tracking-display-ko underline decoration-transparent underline-offset-4 group-hover:decoration-ink wide:text-[20px]">
+          <span className="mt-1 block w-fit text-[17px] leading-[1.3] font-semibold tracking-display-ko underline decoration-transparent underline-offset-4 group-hover:decoration-ink wide:text-[20px]">
             {info.name}
           </span>
         </ViewTransition>

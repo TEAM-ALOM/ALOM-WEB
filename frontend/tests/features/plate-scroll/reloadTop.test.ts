@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openAtTopOnReload, RELOAD_TOP_SCRIPT } from '@/features/plate-scroll/lib/reloadTop';
 
 const root = document.documentElement;
+/** 판을 담은 상자가 스크롤된 거리. 홈에서는 문서가 아니라 이 상자가 스크롤한다. */
 let scrollY = 0;
+let box: HTMLElement = document.createElement('div');
 
 function arriveBy(type: string): void {
   vi.spyOn(performance, 'getEntriesByType').mockReturnValue([{ type } as unknown as PerformanceEntry]);
@@ -12,7 +14,8 @@ function arriveBy(type: string): void {
 /** 브라우저가 전에 보던 자리를 되살린 것처럼 스크롤을 옮기고 알린다. */
 function restoreTo(top: number): void {
   scrollY = top;
-  window.dispatchEvent(new Event('scroll'));
+  // 상자의 스크롤 이벤트는 위로 퍼지지 않는다.
+  box.dispatchEvent(new Event('scroll'));
 }
 
 const hidden = () => root.hasAttribute('data-plate-jump');
@@ -25,10 +28,16 @@ function loading(): void {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
   scrollY = 0;
-  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
-  window.scrollTo = ((_x: number, top: number) => {
-    scrollY = top;
-  }) as typeof window.scrollTo;
+  box = document.createElement('div');
+  box.setAttribute('data-plate-scroller', '');
+  Object.defineProperty(box, 'scrollTop', {
+    configurable: true,
+    get: () => scrollY,
+    set: (top: number) => {
+      scrollY = top;
+    },
+  });
+  document.body.append(box);
 });
 
 afterEach(() => {
@@ -38,6 +47,7 @@ afterEach(() => {
   vi.useRealTimers();
   window.history.replaceState(null, '', '/');
   root.removeAttribute('data-plate-jump');
+  box.remove();
   window.sessionStorage.clear();
 });
 
