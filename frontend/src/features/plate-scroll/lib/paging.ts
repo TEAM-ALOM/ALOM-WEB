@@ -22,6 +22,14 @@ export const PULL_COMMIT_PX = 40;
  * globals.css의 --duration-plate-jump와 같아야 한다.
  */
 export const JUMP_FADE_MS = 220;
+/**
+ * 판을 건너뛸 때 가는 쪽으로 미끄러지는 거리(화면 높이에 대한 비율).
+ * 흐려지면서 이만큼 떠나고, 도착할 자리의 이만큼 앞에서 드러나며 마저 들어온다.
+ * 제자리에서 흐려졌다 다른 자리에서 나타나기만 하면 화면이 뚝 바뀌는 것처럼 보였다.
+ */
+export const JUMP_TRAVEL = 0.3;
+/** 도착할 자리로 마저 들어오는 시간(ms). */
+export const JUMP_ARRIVE_MS = 560;
 /** 판 사이에 멈춘 스크롤을 가까운 판으로 데려가는 시간(ms). */
 export const RETURN_DURATION_MS = 380;
 /** 넘어가는 중이라도 이만큼 진행됐으면 같은 방향으로 한 판 더 받는다. 그 전의 입력은 삼킨다. */
@@ -29,8 +37,8 @@ const QUEUE_AFTER = 0.6;
 
 /** 손가락을 이 속도(px/ms)보다 빠르게 튕기면 거리가 짧아도 넘긴다. */
 const FLICK_SPEED = 0.35;
-/** 천천히 끌었을 때는 화면 높이의 이만큼을 넘겨야 넘어간다. */
-const DRAG_SHARE = 0.18;
+/** 천천히 끌었을 때는 이만큼(px)만 끌어도 넘어간다. 폰에서는 한 번 밀면 무조건 한 판이다. 이보다 짧으면 톡 친 것으로 본다. */
+const SWIPE_MIN_PX = 24;
 
 /** 휠 이벤트가 이만큼 끊겼다 오면 새 동작으로 본다. */
 const GESTURE_GAP_MS = 120;
@@ -61,6 +69,9 @@ export interface WheelSample {
  */
 export const easePage = (t: number): number => 1 - Math.pow(1 - Math.pow(t, 1.6), 3);
 
+/** 천천히 출발해 점점 빨라진다. 판을 건너뛰려고 떠날 때 쓴다. */
+export const easeIn = (t: number): number => t * t;
+
 /** 빠르게 출발해 천천히 멈춘다. 손가락을 뗀 뒤에 쓴다. */
 export const easeOut = (t: number): number => 1 - (1 - t) * (1 - t);
 
@@ -74,13 +85,13 @@ export const glideProgress = (startedAt: number, now: number, duration: number):
 
 /**
  * 손가락을 뗐을 때 어느 쪽으로 넘길지 정한다. 1 아래, -1 위, 0은 제자리로 돌아간다.
- * moved는 끄는 동안 스크롤된 거리(px, 아래가 +), velocity는 뗄 때의 속도(px/ms, 아래가 +)다.
+ * moved는 끈 거리(px, 아래로 스크롤하는 쪽이 +), velocity는 뗄 때의 속도(px/ms, 아래가 +)다.
  */
-export function swipeDirection(moved: number, velocity: number, viewportHeight: number): 1 | -1 | 0 {
+export function swipeDirection(moved: number, velocity: number): 1 | -1 | 0 {
   if (Math.abs(velocity) > FLICK_SPEED) {
     return velocity > 0 ? 1 : -1;
   }
-  if (Math.abs(moved) > viewportHeight * DRAG_SHARE) {
+  if (Math.abs(moved) > SWIPE_MIN_PX) {
     return moved > 0 ? 1 : -1;
   }
   return 0;
@@ -110,6 +121,29 @@ export function isSurge(before: WheelSample | null, previous: WheelSample | null
     current.size > previous.size &&
     current.size > before.size * SURGE_RATIO + SURGE_MARGIN
   );
+}
+
+/**
+ * 초점을 받은 요소(문서 기준 top, 높이 height)가 보이도록 멈출 자리.
+ * rest(가까운 판의 자리)에서 요소가 다 보이면 rest 그대로다. 아니면 요소가 든 판으로 간다:
+ * 판이 화면보다 길면 그 안에서 요소가 가운데 오도록 하되 판을 벗어나지 않는다.
+ */
+export function focusRest(
+  plates: readonly PlateSpan[],
+  rest: number,
+  top: number,
+  height: number,
+  viewportHeight: number,
+): number {
+  if (top >= rest && top + height <= rest + viewportHeight) {
+    return rest;
+  }
+  const plate = plates.find((span) => top >= span.top - EPSILON && top < span.top + span.height);
+  if (!plate) {
+    return rest;
+  }
+  const last = Math.max(plate.top, plate.top + plate.height - viewportHeight);
+  return Math.min(Math.max(top - (viewportHeight - height) / 2, plate.top), last);
 }
 
 /**

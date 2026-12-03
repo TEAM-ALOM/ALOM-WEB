@@ -2,32 +2,17 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Activities } from '@/features/activities/ui/Activities';
+import { findRecord } from '@/features/archive/lib/content';
 
 const NAMES = ['아롬다롬', '데모데이', 'MT', '소모임'];
 const IDS = ['arom-darom', 'demo-day', 'mt', 'small-groups'];
-const RECRUIT = 'https://alom.notion.site/18-recruiting';
+const ALL_PROJECTS = '/archive#projects';
+const ALL_ACTIVITIES = '/archive#activities';
 
 const RECORDS: Record<string, string[]> = {
-  'demo-day': [
-    'https://alom.notion.site/2026-3af00201d4ac80e68337c16a3dd7582f',
-    'https://alom.notion.site/PASSTIME-3b800201d4ac8037bb9bc247ad27a600',
-    'https://alom.notion.site/3b800201d4ac80afaba6c28b43f37b0f',
-    'https://alom.notion.site/fbe00201d4ac833487e401f17008de7b',
-    RECRUIT,
-  ],
-  'mt': [
-    'https://alom.notion.site/17-MT-3b000201d4ac80a38b00fae86df62c6a',
-    'https://alom.notion.site/2025-ed200201d4ac8334b56b01916c236983',
-    'https://alom.notion.site/2025-59a00201d4ac8325adff8143966694af',
-    RECRUIT,
-  ],
-  'small-groups': [
-    'https://alom.notion.site/cdd00201d4ac83f398700144685f2296',
-    'https://alom.notion.site/2026-3b000201d4ac80aa837cf2014e423f1e',
-    'https://alom.notion.site/2026-3b000201d4ac80ee9ba6d66d27a528cc',
-    'https://alom.notion.site/9f600201d4ac8339aadb81f155f4ec72',
-    RECRUIT,
-  ],
+  'demo-day': ['/archive/744172c0', '/archive/f3454851', '/archive/45380681', '/archive/70be49c6', ALL_PROJECTS],
+  'mt': ['/archive/5e07c6c6', '/archive/ba6037b3', '/archive/fc8cfc53', ALL_ACTIVITIES],
+  'small-groups': ['/archive/6745b0db', '/archive/17cc0885', '/archive/8ec56d9b', '/archive/a561185d', ALL_ACTIVITIES],
 };
 
 describe('Activities', () => {
@@ -71,7 +56,7 @@ describe('Activities', () => {
     });
   });
 
-  it('기록이 있는 판은 새 탭으로 여는 링크로 기록과 더보기를 그린다', () => {
+  it('기록이 있는 판은 아카이브 안의 기록과 목록으로 가는 링크를 그린다', () => {
     const { container } = render(<Activities />);
 
     Object.entries(RECORDS).forEach(([id, hrefs]) => {
@@ -82,14 +67,23 @@ describe('Activities', () => {
       expect(rows.map((row) => row.getAttribute('href'))).toEqual(hrefs.slice(0, -1));
 
       const more = within(plate).getByRole('link', { name: /모두 보기/ });
-      expect(more).toHaveAttribute('href', RECRUIT);
+      expect(more).toHaveAttribute('href', hrefs.at(-1));
 
-      [...rows, more].forEach((link) => {
-        expect(link).toHaveAttribute('target', '_blank');
-        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-        expect(link).toHaveTextContent('(새 탭)');
-      });
+      [...rows, more].forEach((link) => expect(link).not.toHaveAttribute('target'));
     });
+  });
+
+  it('기록 링크는 모두 옮겨 온 기록 하나를 가리키고, 이름도 그 기록과 맞는다', () => {
+    const { container } = render(<Activities />);
+
+    Object.values(RECORDS)
+      .flatMap((hrefs) => hrefs.slice(0, -1))
+      .forEach((href) => {
+        const entry = findRecord(href.replace('/archive/', ''));
+        const link = container.querySelector(`a[href="${href}"]`);
+        expect(entry, href).toBeDefined();
+        expect(entry?.title).toContain(link?.textContent?.slice(0, 2));
+      });
   });
 
   it('기록 메모는 이름 옆에 함께 보인다', () => {
@@ -99,14 +93,15 @@ describe('Activities', () => {
     expect(screen.getByText('지난 데모데이와 프로젝트')).toBeInTheDocument();
   });
 
-  it('기록이 없는 판에는 기록 목록도 외부 링크도 없다', () => {
+  it('기록 목록이 없는 판에는 설명 아래에 아카이브로 가는 링크 하나가 있다', () => {
     const { container } = render(<Activities />);
 
     const plate = container.querySelector<HTMLElement>('#arom-darom');
     if (!plate) throw new Error('첫 판이 없다');
     expect(within(plate).queryByRole('list', { name: /기록|프로젝트/ })).toBeNull();
     expect(plate.querySelectorAll('a[target="_blank"]')).toHaveLength(0);
-    expect(within(plate).getAllByRole('link')).toHaveLength(IDS.length);
+    expect(within(plate).getByRole('link', { name: '지난 활동 보기' })).toHaveAttribute('href', ALL_ACTIVITIES);
+    expect(within(plate).getAllByRole('link')).toHaveLength(IDS.length + 1);
   });
 });
 

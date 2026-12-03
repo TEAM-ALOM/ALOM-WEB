@@ -1,22 +1,26 @@
+import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
+import { clamp01 } from '@/common/lib/math';
+import { PLATE_SELECTOR } from '@/common/lib/site';
+
 import { buildAttributes } from '../lib/attributes';
 import type { DensityMapName, Viewport } from '../lib/config';
-import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, MAX_DPR, SETTINGS, viewportFor } from '../lib/config';
+import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, SETTINGS, viewportFor } from '../lib/config';
 import type { SampledMap } from '../lib/density';
 import { prepareDensityMap } from '../lib/density';
 import type { Follower } from '../lib/follow';
 import { follow, followerAt } from '../lib/follow';
-import { clamp01 } from '../lib/math';
-import type { PlateRect } from '../lib/placement';
-import { dotScaleAt, heroSparkles, placeAll } from '../lib/placement';
+import type { ShapeMotions } from '../lib/motion';
+import type { PlateMotionFrame, PlateRect } from '../lib/placement';
+import { dotScaleAt, heroSparkles, placeAll, placeMotions } from '../lib/placement';
 import { flowAt, plateAt, scrollAt } from '../lib/progress';
 import type { ShapeSet } from '../lib/shapes';
-import { buildShapes } from '../lib/shapes';
+import { buildShapesWithMotion } from '../lib/shapes';
 import { loadDensityMaps } from './densityMaps';
 import type { DotRenderer } from './renderer';
 import { createDotRenderer } from './renderer';
 
-const PLATE_SELECTOR = 'section[data-plate]';
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+/** 판이 그림 자리를 따로 비워 두었을 때 그 자리를 알리는 표시 */
+const ROOM_SELECTOR = '[data-dot-room]';
 const LOG_PREFIX = '점 캔버스:';
 
 export interface DotFieldController {
@@ -56,7 +60,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let lastFrame = 0;
 
   let maps: Record<DensityMapName, SampledMap> | null = null;
-  let shapes: { viewport: Viewport; set: ShapeSet } | null = null;
+  let shapes: { viewport: Viewport; set: ShapeSet; motions: ShapeMotions } | null = null;
+  let motionFrames: PlateMotionFrame[] = [];
   let plates: HTMLElement[] = [];
   let tops: number[] = [];
   let ready = false;
@@ -73,7 +78,7 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   function applyCanvasSize(): void {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const dpr = pixelRatio();
     if (renderer && (width !== cssSize.width || height !== cssSize.height || dpr !== cssSize.dpr)) {
       cssSize = { width, height, dpr };
       renderer.resize(width, height, dpr);
@@ -88,7 +93,13 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     plates = Array.from(document.querySelectorAll<HTMLElement>(PLATE_SELECTOR));
     const rects: PlateRect[] = plates.map((plate) => {
       const rect = plate.getBoundingClientRect();
-      return { top: rect.top + window.scrollY, height: rect.height, width: rect.width };
+      const room = plate.querySelector(ROOM_SELECTOR)?.getBoundingClientRect();
+      return {
+        top: rect.top + window.scrollY,
+        height: rect.height,
+        width: rect.width,
+        ...(room && room.height > 0 ? { room: { top: room.top + window.scrollY, height: room.height } } : {}),
+      };
     });
     tops = rects.map((rect) => rect.top);
     viewport = viewportFor(window.innerWidth);
@@ -96,17 +107,21 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     if (shapes?.viewport !== viewport) {
       // 점의 일부는 형상이 아니라 화면에 머무는 배경(흩어진 별)이 된다. placeAll이 남는 자리를 채운다.
       fieldStart = settings.count - Math.round(settings.count * FIELD_SHARE);
-      shapes = { viewport, set: buildShapes(fieldStart, maps, settings.shapeSeed, viewport) };
+      const built = buildShapesWithMotion(fieldStart, maps, settings.shapeSeed, viewport);
+      shapes = { viewport, set: built.shapes, motions: built.motions };
     }
     const first = rects[0];
     if (first) {
       sparkles = heroSparkles(viewport, first);
     }
+    const motions = placeMotions(shapes.motions, viewport, rects, settings.count);
+    motionFrames = motions.frames;
     renderer.setGeometry({
       positions: placeAll(shapes.set, viewport, rects, settings.count, {
         width: canvas.clientWidth,
         height: canvas.clientHeight,
       }),
+      motions: motions.values,
       attributes: buildAttributes(settings.count, settings),
       pointCount: settings.count,
       fieldStart,
@@ -147,6 +162,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       amplitude: calm ? 0 : SETTINGS[viewport].amplitude,
       wander: calm ? 0 : SETTINGS[viewport].wander,
       dotScale: [dotScaleAt(viewport, flow.from), dotScaleAt(viewport, flow.from + 1)],
+      motion: calm ? 0 : 1,
+      motionFrames: [motionFrames[flow.from], motionFrames[flow.from + 1]],
       // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
       sparkles: calm || flow.from !== 0 ? [] : sparkles,
     });

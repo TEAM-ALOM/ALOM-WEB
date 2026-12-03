@@ -1,6 +1,6 @@
-import { rotate } from '@/features/dot-field/lib/math';
-import type { Rng } from '@/features/dot-field/lib/random';
-import { mulberry } from '@/features/dot-field/lib/random';
+import { rotate } from '@/common/lib/math';
+import type { Rng } from '@/common/lib/random';
+import { mulberry } from '@/common/lib/random';
 import { starAt } from '@/features/dot-field/lib/shapes';
 
 /** 얼굴 아이콘을 그리는 칸의 한 변(SVG 단위) */

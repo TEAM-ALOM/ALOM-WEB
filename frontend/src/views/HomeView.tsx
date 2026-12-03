@@ -3,6 +3,7 @@ import { Apply } from '@/features/apply/ui/Apply';
 import { Curriculum } from '@/features/curriculum/ui/Curriculum';
 import { DotFieldLazy } from '@/features/dot-field/ui/DotFieldLazy';
 import { Hero } from '@/features/hero/ui/Hero';
+import { PlateLabelBar } from '@/features/plate-scroll/ui/PlateLabelBar';
 import { PlateScroll } from '@/features/plate-scroll/ui/PlateScroll';
 import { Reviews } from '@/features/reviews/ui/Reviews';
 import { SiteFooter } from '@/features/site-footer/ui/SiteFooter';
@@ -16,9 +17,10 @@ export function HomeView() {
       <Activities />
       <Reviews />
       <Apply />
-      <SiteFooter />
+      <SiteFooter plate />
       <DotFieldLazy />
       <PlateScroll />
+      <PlateLabelBar />
     </>
   );
 }

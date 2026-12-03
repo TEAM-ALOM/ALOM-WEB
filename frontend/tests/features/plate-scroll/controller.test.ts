@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JUMP_FADE_MS } from '@/features/plate-scroll/lib/paging';
+import { JUMP_ARRIVE_MS, JUMP_FADE_MS, JUMP_TRAVEL } from '@/features/plate-scroll/lib/paging';
 import { startPlateScroll } from '@/features/plate-scroll/ui/controller';
 
 const VIEW = 900;
@@ -223,6 +223,75 @@ describe('startPlateScroll', () => {
     expect(scrollY).toBe(0);
   });
 
+  describe('손가락으로 넘기기', () => {
+    /** 손가락 하나의 터치 이벤트. jsdom에는 Touch가 없어 필요한 값만 붙인다. */
+    function touch(type: string, y: number | null): Event {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      const touches = y === null ? [] : [{ clientX: 100, clientY: y }];
+      Object.defineProperty(event, 'touches', { value: touches });
+      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+      window.dispatchEvent(event);
+      return event;
+    }
+
+    /** from에서 to까지 steps 프레임에 걸쳐 끌고 뗀다(화면 좌표, 위로 끌면 아래 판). */
+    function swipe(from: number, to: number, steps: number): void {
+      touch('touchstart', from);
+      for (let i = 1; i <= steps; i++) {
+        vi.advanceTimersByTime(FRAME);
+        touch('touchmove', from + ((to - from) * i) / steps);
+      }
+      touch('touchend', null);
+    }
+
+    it('세게 튕겨도 한 판만 넘어간다', () => {
+      mount();
+      swipe(700, 100, 4);
+      vi.advanceTimersByTime(1500);
+
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('천천히 조금만 끌어도 한 판 넘어간다', () => {
+      mount();
+      swipe(500, 460, 20);
+      vi.advanceTimersByTime(1500);
+
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('톡 친 정도는 제자리에 있다', () => {
+      mount();
+      swipe(500, 490, 10);
+      vi.advanceTimersByTime(1500);
+
+      expect(scrollY).toBe(0);
+    });
+
+    it('넘어가는 도중에 다시 밀면 가던 판에서 딱 한 판 더 간다', () => {
+      mount();
+      swipe(700, 400, 6);
+      vi.advanceTimersByTime(300);
+      expect(scrollY).toBeLessThan(VIEW);
+
+      swipe(700, 400, 6);
+      vi.advanceTimersByTime(1500);
+
+      expect(scrollY).toBe(VIEW * 2);
+    });
+
+    it('넘어가는 도중에 톡 치면 가던 판에서 멈춘다', () => {
+      mount();
+      swipe(700, 400, 6);
+      vi.advanceTimersByTime(300);
+
+      swipe(500, 495, 3);
+      vi.advanceTimersByTime(1500);
+
+      expect(scrollY).toBe(VIEW);
+    });
+  });
+
   describe('같은 페이지의 앵커 링크', () => {
     function link(href: string): HTMLAnchorElement {
       const anchor = document.createElement('a');
@@ -254,21 +323,40 @@ describe('startPlateScroll', () => {
       expect(window.location.hash).toBe('#plate-1');
     });
 
-    it('판을 건너뛰는 먼 자리로는 화면을 흐리게 지웠다가 그 자리에서 다시 드러낸다', () => {
+    it('판을 건너뛰는 먼 자리로는 가는 쪽으로 미끄러지며 흐려졌다가, 도착할 자리 앞에서 드러나며 마저 들어온다', () => {
       mount();
       const root = document.documentElement;
       const event = click(link('/#plate-4'));
+      const travel = VIEW * JUMP_TRAVEL;
 
       expect(event.defaultPrevented).toBe(true);
       expect(root.hasAttribute('data-plate-jump')).toBe(true);
-      // 흐려지는 동안에는 움직이지 않는다.
+      // 흐려지는 동안에는 가는 쪽으로 조금만 움직인다. 사이의 판으로 넘어가지 않는다.
       vi.advanceTimersByTime(JUMP_FADE_MS - 20);
-      expect(scrollY).toBe(0);
+      expect(scrollY).toBeGreaterThan(0);
+      expect(scrollY).toBeLessThanOrEqual(travel);
 
+      // 드러날 때는 도착할 자리의 바로 앞에 와 있다.
       vi.advanceTimersByTime(40);
-      expect(scrollY).toBe(VIEW * 4);
       expect(root.hasAttribute('data-plate-jump')).toBe(false);
+      expect(scrollY).toBeGreaterThanOrEqual(VIEW * 4 - travel);
+      expect(scrollY).toBeLessThan(VIEW * 4);
+
+      vi.advanceTimersByTime(JUMP_ARRIVE_MS + 40);
+      expect(scrollY).toBe(VIEW * 4);
       expect(window.location.hash).toBe('#plate-4');
+    });
+
+    it('위로 건너뛸 때는 도착할 자리의 아래에서 올라온다', () => {
+      mount();
+      scrollY = VIEW * 4;
+      click(link('#plate-0'));
+
+      vi.advanceTimersByTime(JUMP_FADE_MS + 20);
+      expect(scrollY).toBeGreaterThan(0);
+      expect(scrollY).toBeLessThanOrEqual(VIEW * JUMP_TRAVEL);
+      vi.advanceTimersByTime(JUMP_ARRIVE_MS + 40);
+      expect(scrollY).toBe(0);
     });
 
     it('지금 페이지로 가는 링크(로고)는 맨 위로 데려간다', () => {
@@ -278,7 +366,7 @@ describe('startPlateScroll', () => {
       const event = click(link('/'));
 
       expect(event.defaultPrevented).toBe(true);
-      vi.advanceTimersByTime(JUMP_FADE_MS + 20);
+      vi.advanceTimersByTime(JUMP_FADE_MS + JUMP_ARRIVE_MS + 40);
       expect(scrollY).toBe(0);
       expect(window.location.hash).toBe('');
     });
@@ -303,14 +391,73 @@ describe('startPlateScroll', () => {
       expect(scrollY).toBe(0);
     });
 
+    it('도착한 자리로 초점도 옮긴다(메뉴의 지원)', () => {
+      mount();
+      const target = document.getElementById('plate-1');
+
+      click(link('#plate-1'));
+      vi.advanceTimersByTime(FRAME * 2);
+
+      expect(document.activeElement).toBe(target);
+      expect(target?.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('이미 그 자리에 있어도 초점은 옮긴다(맨 위에서 누른 본문으로 건너뛰기)', () => {
+      mount();
+
+      click(link('#plate-0'));
+      vi.advanceTimersByTime(FRAME * 2);
+
+      expect(document.activeElement).toBe(document.getElementById('plate-0'));
+      expect(scrollY).toBe(0);
+    });
+
+    it('판을 건너뛰는 도중의 키와 터치는 도착할 판을 바꾸지 못한다', () => {
+      mount();
+      click(link('#plate-4'));
+      vi.advanceTimersByTime(JUMP_FADE_MS / 2);
+
+      const key = new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true, cancelable: true });
+      window.dispatchEvent(key);
+      const touch = (type: string, y: number | null) => {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: y === null ? [] : [{ clientX: 100, clientY: y }] });
+        Object.defineProperty(event, 'timeStamp', { value: performance.now() });
+        window.dispatchEvent(event);
+      };
+      touch('touchstart', 300);
+      touch('touchmove', 520);
+      touch('touchend', null);
+      vi.advanceTimersByTime(3000);
+
+      expect(key.defaultPrevented).toBe(true);
+      expect(scrollY).toBe(4 * VIEW);
+    });
+
+    it('Tab으로 다음 판의 링크에 초점이 가서 조금만 스크롤돼도 앞 판으로 되돌아가지 않는다', () => {
+      mount();
+      const next = link('/somewhere');
+      next.getBoundingClientRect = () => ({ top: VIEW + 100 - scrollY, height: 40 }) as DOMRect;
+      document.getElementById('plate-1')?.append(next);
+
+      next.focus();
+      // 브라우저가 링크가 겨우 보일 만큼만 스크롤한다. 가까운 판은 아직 앞 판이다.
+      scrollY = 240;
+      window.dispatchEvent(new Event('scroll'));
+      vi.advanceTimersByTime(2000);
+
+      expect(scrollY).toBe(VIEW);
+    });
+
     it('정리하면 흐리게 지우던 표시도 걷는다', () => {
       mount();
       click(link('#plate-4'));
       stop();
 
       expect(document.documentElement.hasAttribute('data-plate-jump')).toBe(false);
+      const stoppedAt = scrollY;
       vi.advanceTimersByTime(1000);
-      expect(scrollY).toBe(0);
+      expect(scrollY).toBe(stoppedAt);
     });
   });
 });

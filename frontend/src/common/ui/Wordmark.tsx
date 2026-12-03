@@ -9,14 +9,15 @@ export function Wordmark() {
   return (
     <Link
       href="/"
-      className="print-fade-load fixed top-[18px] left-[5vw] z-30 [--print-delay:100ms] wide:top-[22px] wide:left-[2.5vw]"
+      className="site-chrome print-fade-load fixed top-[18px] left-[5vw] z-30 [--print-delay:100ms] [view-transition-name:site-wordmark] wide:top-[22px] wide:left-[2.5vw]"
     >
       <Image
         src="/images/alom-wordmark.png"
         alt="ALOM 홈"
-        width={700}
-        height={228}
-        priority
+        // 화면에서는 폭 74px쯤이다. 원본 크기(700)를 적으면 750px, 1920px짜리를 받는다.
+        width={74}
+        height={24}
+        preload
         className="block h-5 w-auto wide:h-6"
       />
     </Link>

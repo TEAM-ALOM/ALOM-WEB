@@ -1,9 +1,14 @@
-import type { Metadata } from 'next';
-
+import { pageMetadata } from '@/common/lib/metadata';
+import { PageTransition } from '@/common/ui/PageTransition';
+import { ARCHIVE_LEDE } from '@/features/archive/lib/content';
 import { ArchiveView } from '@/views/ArchiveView';
 
-export const metadata: Metadata = { title: '아카이브' };
+export const metadata = pageMetadata({ title: '아카이브', description: ARCHIVE_LEDE, path: '/archive' });
 
 export default function Page() {
-  return <ArchiveView />;
+  return (
+    <PageTransition>
+      <ArchiveView />
+    </PageTransition>
+  );
 }

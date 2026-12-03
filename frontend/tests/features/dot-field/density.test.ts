@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { mulberry } from '@/common/lib/random';
 import type { DensityMap } from '@/features/dot-field/lib/density';
 import { prepareDensityMap, sampleDensityMap } from '@/features/dot-field/lib/density';
-import { mulberry } from '@/features/dot-field/lib/random';
 
 /** 가로 w, 세로 h. 오른쪽 절반(x >= w / 2)만 가중치가 있다. */
 function halfMap(width: number, height: number): DensityMap {

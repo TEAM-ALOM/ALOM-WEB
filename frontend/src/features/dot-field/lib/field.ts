@@ -1,4 +1,4 @@
-import type { Rng } from './random';
+import type { Rng } from '@/common/lib/random';
 
 /** 문서 기준 CSS px */
 export interface FieldPlate {

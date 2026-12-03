@@ -10,7 +10,11 @@ describe('Reviews', () => {
 
     expect(container.querySelectorAll('blockquote')).toHaveLength(5);
     expect(container.querySelectorAll('figure:not([aria-hidden="true"])')).toHaveLength(1);
-    expect(screen.getByText(/예비대학 멘토를 진행할 정도로/)).toBeVisible();
+    // 보이는 후기는 aria-hidden으로 가린다(jsdom은 CSS를 읽지 않아 toBeVisible로는 가릴 수 없다).
+    expect(screen.getByText(/예비대학 멘토를 진행할 정도로/).closest('figure')).not.toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 
   it('이름을 누르면 그 사람의 후기로 바뀐다', () => {

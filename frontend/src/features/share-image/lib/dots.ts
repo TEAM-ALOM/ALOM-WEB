@@ -1,4 +1,4 @@
-import { mulberry } from '@/features/dot-field/lib/random';
+import { mulberry } from '@/common/lib/random';
 
 /** 공유 이미지에 쓰는 색. globals.css의 @theme와 같은 값이다(이미지 생성기는 CSS 변수를 읽지 못한다). */
 export const SHARE_COLORS = { paper: '#000000', ink: '#edebe6', dim: '#8c8a85' } as const;

@@ -9,7 +9,9 @@ import {
   CLASS_TITLE_SHARE,
   classHref,
   classTitleTransition,
+  CURRICULUM_ALL_LABEL,
   CURRICULUM_HINT,
+  CURRICULUM_HREF,
   CURRICULUM_ID,
   CURRICULUM_TITLE,
   TRACKS,
@@ -26,6 +28,7 @@ export function Curriculum() {
     <section
       id={CURRICULUM_ID}
       data-plate="curriculum"
+      data-plate-label={CURRICULUM_TITLE}
       className="relative flex min-h-svh snap-start flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh]"
     >
       <PlateLabel>{CURRICULUM_TITLE}</PlateLabel>
@@ -67,6 +70,16 @@ export function Curriculum() {
                 </li>
               ))}
             </ol>
+            {/* 첫 갈래 아래에만 둔다. 반을 모두 모은 페이지로 간다. */}
+            {index === 0 && (
+              <Link
+                href={CURRICULUM_HREF}
+                className={`print-fade flex items-center justify-between gap-3 border-t border-rule py-2 text-base leading-[1.35] text-dim -outline-offset-2 hover:text-ink wide:py-3 wide:text-[19px] ${windows.body}`}
+              >
+                <span>{CURRICULUM_ALL_LABEL}</span>
+                <OpenMark />
+              </Link>
+            )}
           </div>
         );
       })}

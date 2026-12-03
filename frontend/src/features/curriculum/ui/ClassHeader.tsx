@@ -5,7 +5,7 @@ import { RECRUIT } from '@/common/lib/recruit';
 
 import type { ClassInfo } from '../lib/classes';
 import { GROUP_LABEL } from '../lib/classes';
-import { CLASS_TITLE_SHARE, classTitleTransition, CURRICULUM_ID } from '../lib/content';
+import { CLASS_TITLE_SHARE, classTitleTransition, CURRICULUM_HREF, CURRICULUM_PAGE_TITLE } from '../lib/content';
 import { ClassName, heroSize } from './ClassName';
 
 const LINK = 'underline decoration-dim underline-offset-4';
@@ -26,8 +26,8 @@ export function ClassHeader({ info }: { info: ClassInfo }) {
       >
         <ol className="flex flex-wrap gap-x-2">
           <li>
-            <Link href={`/#${CURRICULUM_ID}`} className={LINK}>
-              커리큘럼
+            <Link href={CURRICULUM_HREF} className={LINK}>
+              {CURRICULUM_PAGE_TITLE}
             </Link>
           </li>
           <li aria-hidden="true">/</li>

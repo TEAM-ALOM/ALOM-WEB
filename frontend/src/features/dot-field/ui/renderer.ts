@@ -1,4 +1,6 @@
 import { ATTRIBUTE_STRIDE } from '../lib/attributes';
+import { MOTION_STRIDE } from '../lib/motion';
+import type { PlateMotionFrame } from '../lib/placement';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
 const FLOAT_BYTES = 4;
@@ -19,6 +21,10 @@ export interface Frame {
   wander: number;
   /** 형상의 점 크기 배율 [출발 판, 도착 판]. 없으면 1 */
   dotScale?: readonly [number, number];
+  /** 형상이 제자리에서 보이는 움직임의 세기. 0이나 없으면 정지 */
+  motion?: number;
+  /** 도는 움직임의 틀 [출발 판, 도착 판]. 없으면 돌지 않는다. */
+  motionFrames?: readonly [PlateMotionFrame | undefined, PlateMotionFrame | undefined];
   /** 첫 판의 네 갈래 별 [x, y, 반지름](문서 좌표). 셋까지만 쓴다. 비우면 움직이지 않는다. */
   sparkles: readonly (readonly [number, number, number])[];
 }
@@ -28,6 +34,8 @@ export interface Geometry {
   positions: Float32Array;
   /** 점마다 ATTRIBUTE_STRIDE칸 */
   attributes: Float32Array;
+  /** 판 순서대로 이어 붙인 움직임. 판 하나가 pointCount * MOTION_STRIDE개. 없으면 어느 형상도 움직이지 않는다. */
+  motions?: Float32Array;
   pointCount: number;
   /** 이 번호부터는 배경의 흩어진 별이다. */
   fieldStart: number;
@@ -90,6 +98,8 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
   const loc = {
     from: gl.getAttribLocation(program, 'a_from'),
     to: gl.getAttribLocation(program, 'a_to'),
+    fromMotion: gl.getAttribLocation(program, 'a_fromMotion'),
+    toMotion: gl.getAttribLocation(program, 'a_toMotion'),
     misc: gl.getAttribLocation(program, 'a_misc'),
     speed: gl.getAttribLocation(program, 'a_speed'),
   };
@@ -104,6 +114,11 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     dotScale: uniform('u_dotScale'),
     wander: uniform('u_wander'),
     sparkle: uniform('u_sparkle'),
+    motion: uniform('u_motion'),
+    centerFrom: uniform('u_centerFrom'),
+    frameFrom: uniform('u_frameFrom'),
+    centerTo: uniform('u_centerTo'),
+    frameTo: uniform('u_frameTo'),
     viewport: uniform('u_viewport'),
     dpr: uniform('u_dpr'),
   };
@@ -111,6 +126,8 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
   const vao = gl.createVertexArray();
   const positionBuffer = gl.createBuffer();
   const attributeBuffer = gl.createBuffer();
+  const motionBuffer = gl.createBuffer();
+  let hasMotion = false;
   let pointCount = 0;
   let fieldStart = 0;
   const sparkleValues = new Float32Array(SPARKLE_SLOTS * 3);
@@ -134,6 +151,12 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
     gl.vertexAttribPointer(loc.from, 2, gl.FLOAT, false, 0, from * stride);
     gl.vertexAttribPointer(loc.to, 2, gl.FLOAT, false, 0, (from + 1) * stride);
+    if (hasMotion) {
+      const motionStride = pointCount * MOTION_STRIDE * FLOAT_BYTES;
+      gl.bindBuffer(gl.ARRAY_BUFFER, motionBuffer);
+      gl.vertexAttribPointer(loc.fromMotion, MOTION_STRIDE, gl.FLOAT, false, 0, from * motionStride);
+      gl.vertexAttribPointer(loc.toMotion, MOTION_STRIDE, gl.FLOAT, false, 0, (from + 1) * motionStride);
+    }
   };
 
   return {
@@ -146,7 +169,7 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       gl.viewport(0, 0, canvas.width, canvas.height);
     },
 
-    setGeometry({ positions, attributes, pointCount: count, fieldStart: start }) {
+    setGeometry({ positions, attributes, motions, pointCount: count, fieldStart: start }) {
       pointCount = count;
       fieldStart = start;
       plateCount = positions.length / (count * 2);
@@ -156,6 +179,21 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(loc.from);
       gl.enableVertexAttribArray(loc.to);
+
+      // 움직임이 없는 쓰임(반 엠블럼)에서는 모든 점에 0(움직이지 않음)을 넘긴다.
+      hasMotion = motions !== undefined;
+      [loc.fromMotion, loc.toMotion].forEach((location) => {
+        if (hasMotion) {
+          gl.enableVertexAttribArray(location);
+        } else {
+          gl.disableVertexAttribArray(location);
+          gl.vertexAttrib4f(location, 0, 0, 0, 0);
+        }
+      });
+      if (motions) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, motionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, motions, gl.STATIC_DRAW);
+      }
 
       const stride = ATTRIBUTE_STRIDE * FLOAT_BYTES;
       gl.bindBuffer(gl.ARRAY_BUFFER, attributeBuffer);
@@ -184,6 +222,12 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       sparkleValues.fill(0);
       frame.sparkles.slice(0, SPARKLE_SLOTS).forEach((sparkle, index) => sparkleValues.set(sparkle, index * 3));
       gl.uniform3fv(u.sparkle, sparkleValues);
+      gl.uniform1f(u.motion, frame.motion ?? 0);
+      const [fromFrame, toFrame] = frame.motionFrames ?? [];
+      gl.uniform2f(u.centerFrom, fromFrame?.[0] ?? 0, fromFrame?.[1] ?? 0);
+      gl.uniform3f(u.frameFrom, fromFrame?.[2] ?? 1, fromFrame?.[3] ?? 0, fromFrame?.[4] ?? 0);
+      gl.uniform2f(u.centerTo, toFrame?.[0] ?? 0, toFrame?.[1] ?? 0);
+      gl.uniform3f(u.frameTo, toFrame?.[2] ?? 1, toFrame?.[3] ?? 0, toFrame?.[4] ?? 0);
       gl.uniform2f(u.viewport, cssWidth, cssHeight);
       gl.uniform1f(u.dpr, dpr);
       gl.drawArrays(gl.POINTS, 0, pointCount);
@@ -192,6 +236,7 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     dispose() {
       gl.deleteBuffer(positionBuffer);
       gl.deleteBuffer(attributeBuffer);
+      gl.deleteBuffer(motionBuffer);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(program);
     },

@@ -1,6 +1,7 @@
+import { TAU } from '@/common/lib/math';
+import { mulberry } from '@/common/lib/random';
+
 import { ATTRIBUTE_SEED, type ViewportSettings } from './config';
-import { TAU } from './math';
-import { mulberry } from './random';
 
 /** 점마다 한 번 정해 두는 값. 한 점이 attrs의 STRIDE칸을 차지한다. */
 export const ATTRIBUTE_STRIDE = 5;

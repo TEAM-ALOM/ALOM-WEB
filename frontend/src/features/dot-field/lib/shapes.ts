@@ -1,10 +1,13 @@
+import { rotate, TAU } from '@/common/lib/math';
+import type { Rng } from '@/common/lib/random';
+import { gauss, mulberry } from '@/common/lib/random';
+
 import type { DensityMapName, ShapeName, Viewport } from './config';
 import { SHAPE_ORDER } from './config';
 import type { SampledMap } from './density';
 import { sampleDensityMap } from './density';
-import { rotate, TAU } from './math';
-import type { Rng } from './random';
-import { gauss, mulberry } from './random';
+import type { ShapeMotion, ShapeMotions } from './motion';
+import { MOTION, MOTION_STRIDE, STILL_FRAME, writeMotion } from './motion';
 
 /** 점 좌표 [x0, y0, x1, y1, ...]. 가로 1 단위, 가운데 (0, 0), y는 아래가 +. */
 export type ShapeSet = Record<ShapeName, Float32Array>;
@@ -44,21 +47,6 @@ const dustAround =
   (spreadX: number, spreadY = spreadX): PointMaker =>
   (rng) => [gauss(rng) * spreadX, gauss(rng) * spreadY];
 
-/** 기울어진 타원 위의 점. phi는 라디안. */
-export function ellipseAt(
-  cx: number,
-  cy: number,
-  a: number,
-  b: number,
-  tilt: number,
-  phi: number,
-  thick: number,
-  rng: Rng,
-): Point {
-  const [x, y] = rotate(a * Math.cos(phi) + gauss(rng) * thick, b * Math.sin(phi) + gauss(rng) * thick, tilt);
-  return [cx + x, cy + y];
-}
-
 export const DEG = Math.PI / 180;
 
 /**
@@ -67,8 +55,8 @@ export const DEG = Math.PI / 180;
  */
 export const HERO_SPARKLES: Record<Viewport, readonly { at: Point; radius: number }[]> = {
   mobile: [
-    { at: [0.17, 0.3], radius: 0.026 },
-    { at: [-0.19, -0.2], radius: 0.016 },
+    { at: [0.36, 0.37], radius: 0.058 },
+    { at: [-0.4, 0.3], radius: 0.034 },
   ],
   desktop: [
     { at: [0.435, 0.015], radius: 0.028 },
@@ -108,19 +96,35 @@ function buildLogo(n: number, map: SampledMap, viewport: Viewport, rng: Rng): Fl
 }
 
 /** 2 curriculum: 기울어진 궤도와 네 갈래 별. 데스크톱은 초승달처럼 한쪽이 두껍다. */
-function buildOrbit(n: number, wide: boolean, rng: Rng): Float32Array {
+const ORBIT = {
+  a: 0.5,
+  b: 0.15,
+  tilt: { mobile: -50, desktop: 50 },
+  /** 궤도가 흐르는 빠르기(rad/s). 두꺼운 쪽이 궤도를 따라 한 바퀴 도는 데 1분쯤. */
+  spin: 0.1,
+} as const;
+
+function buildOrbit(n: number, wide: boolean, rng: Rng, motion?: Float32Array): Float32Array {
   const out = new Float32Array(n * 2);
   const nStar = Math.round(n * 0.1);
   const nRing = n - nStar;
-  const tilt = wide ? 50 : -50;
+  const { a, b } = ORBIT;
+  const tilt = ORBIT.tilt[wide ? 'desktop' : 'mobile'];
   for (let k = 0; k < nRing; k++) {
     const phi = (TAU * k) / nRing;
     const thick = 0.003 + (wide ? 0.02 : 0.004) * Math.pow(Math.max(0, Math.cos(phi - 0.35)), 3);
-    const [x, y] = rotate(0.5 * Math.cos(phi) + gauss(rng) * thick, 0.15 * Math.sin(phi) + gauss(rng) * thick, tilt);
+    const offsetX = gauss(rng) * thick;
+    const offsetY = gauss(rng) * thick;
+    const [x, y] = rotate(a * Math.cos(phi) + offsetX, b * Math.sin(phi) + offsetY, tilt);
     out[k * 2] = x;
     out[k * 2 + 1] = y;
+    // 궤도 선에서 벗어난 만큼은 그대로 들고 돈다. 원반째 돌리면 두꺼운 쪽이 궤도 끝에서 세 배로 퍼진다.
+    motion?.set([MOTION.spin, ORBIT.spin, offsetX, offsetY], k * MOTION_STRIDE);
   }
   fill(out, nRing, nStar, starAt(wide ? 0.12 : 0, wide ? -0.2 : 0, 0.085), rng);
+  if (motion) {
+    writeMotion(motion, nRing, n, () => [MOTION.twinkle, 0.22, 0, 0.8]);
+  }
   return out;
 }
 
@@ -156,7 +160,10 @@ function galaxyPoint(x: number, y: number): Point {
   return [px, py];
 }
 
-function buildGalaxy(n: number, rng: Rng): Float32Array {
+/** 은하가 도는 빠르기(rad/s). 팔의 바깥쪽이 뒤따라오는 쪽으로 돈다. 한 바퀴에 80초쯤. */
+const GALAXY_SPIN = -0.08;
+
+function buildGalaxy(n: number, rng: Rng, motion?: Float32Array): Float32Array {
   const out = new Float32Array(n * 2);
   const { radius, wind } = GALAXY;
   const nCore = Math.round(n * 0.2);
@@ -183,9 +190,17 @@ function buildGalaxy(n: number, rng: Rng): Float32Array {
     rng,
   );
   next = fill(out, next, nHaze, (r) => galaxyPoint(gauss(r) * 0.2, gauss(r) * 0.2), rng);
+  // 가운데와 팔, 옅은 빛은 한 덩어리로 돈다(저마다 다른 빠르기로 돌리면 팔이 감겨 뭉개진다).
+  if (motion) {
+    writeMotion(motion, 0, next, () => [MOTION.spin, GALAXY_SPIN, 0, 0]);
+  }
   GALAXY_STARS.forEach((star, index) => {
     const count = index === GALAXY_STARS.length - 1 ? n - next : Math.round(nStars * 0.7);
+    const start = next;
     next = fill(out, next, count, starAt(star.at[0], star.at[1], star.radius), rng);
+    if (motion) {
+      writeMotion(motion, start, next, () => [MOTION.twinkle, 0.3, index * 2.4, 0.9 + index * 0.35]);
+    }
   });
   return out;
 }
@@ -227,7 +242,17 @@ function rocketHalfWidth(a: number): number {
   return half * Math.min(1, 0.78 + (0.22 * (a - tail)) / 0.08);
 }
 
-function buildRocket(n: number, viewport: Viewport, rng: Rng): Float32Array {
+/** 로켓이 축을 따라 오가는 폭과 빠르기(rad/s), 불꽃이 뿜어 나가는 거리의 범위 */
+const ROCKET_SWAY = { reach: 0.006, speed: 1.7 } as const;
+const ROCKET_EXHAUST = { near: 0.05, far: 0.13 } as const;
+
+function buildRocket(
+  n: number,
+  viewport: Viewport,
+  rng: Rng,
+  motion?: Float32Array,
+  motionRng: Rng = rng,
+): Float32Array {
   /** 로켓의 축 좌표 (a, p)를 형상 좌표로 옮긴다. */
   const rocketPoint = (a: number, p: number): Point => {
     const [x, y] = rotate(a + ROCKET.shift[viewport], p, ROCKET.heading[viewport]);
@@ -273,6 +298,7 @@ function buildRocket(n: number, viewport: Viewport, rng: Rng): Float32Array {
     },
     rng,
   );
+  const flameStart = next;
   // 불꽃: 꼬리에서 멀수록(u 큼) 드물고 넓다.
   next = fill(
     out,
@@ -284,9 +310,32 @@ function buildRocket(n: number, viewport: Viewport, rng: Rng): Float32Array {
     },
     rng,
   );
+  if (motion) {
+    const heading = ROCKET.heading[viewport];
+    const [aheadX, aheadY] = rotate(1, 0, heading);
+    const [sideX, sideY] = rotate(0, 1, heading);
+    // 몸과 날개는 한 덩어리로 축을 따라 조금 오간다(떠 있는 것처럼).
+    writeMotion(motion, 0, flameStart, () => [
+      MOTION.sway,
+      aheadX * ROCKET_SWAY.reach,
+      aheadY * ROCKET_SWAY.reach,
+      ROCKET_SWAY.speed,
+    ]);
+    // 불꽃은 꼬리 뒤로 뿜어 나가며 옆으로 퍼지고 옅어진다.
+    writeMotion(motion, flameStart, next, (k) => {
+      const [, across] = rotate(out[k * 2] ?? 0, out[k * 2 + 1] ?? 0, -heading);
+      const reach = ROCKET_EXHAUST.near + motionRng() * (ROCKET_EXHAUST.far - ROCKET_EXHAUST.near);
+      const widen = across * 0.8;
+      return [MOTION.stream, -aheadX * reach + sideX * widen, -aheadY * reach + sideY * widen, 0.7 + motionRng() * 0.7];
+    });
+  }
   ROCKET_STARS.forEach((star, index) => {
     const count = index === ROCKET_STARS.length - 1 ? n - next : Math.round(nStars * 0.7);
+    const start = next;
     next = fill(out, next, count, starAt(star.at[0], star.at[1], star.radius), rng);
+    if (motion) {
+      writeMotion(motion, start, next, () => [MOTION.twinkle, 0.3, index * 2.4, 1.0 + index * 0.3]);
+    }
   });
   return out;
 }
@@ -312,7 +361,7 @@ const CAMP_STARS: readonly { at: Point; radius: number }[] = [
   { at: [0.1, -0.2], radius: 0.016 },
 ];
 
-function buildCamp(n: number, rng: Rng): Float32Array {
+function buildCamp(n: number, rng: Rng, motion?: Float32Array, motionRng: Rng = rng): Float32Array {
   const out = new Float32Array(n * 2);
   const { dy, ground, tent, door, pole, moon, fire } = CAMP;
   const nPoles = Math.round(n * 0.03);
@@ -383,8 +432,13 @@ function buildCamp(n: number, rng: Rng): Float32Array {
   CAMP_STARS.forEach((star, index) => {
     const share = Math.round((nStars * star.radius * star.radius) / area);
     const count = index === CAMP_STARS.length - 1 ? starsEnd - next : Math.min(share, starsEnd - next);
+    const start = next;
     next = fill(out, next, count, starAt(star.at[0], star.at[1] + dy, star.radius, 12 + index * 11), rng);
+    if (motion) {
+      writeMotion(motion, start, next, () => [MOTION.twinkle, 0.32, index * 1.9, 0.8 + index * 0.27]);
+    }
   });
+  const fireStart = next;
   // 모닥불: 아래가 통통하고 위가 뾰족한 불꽃
   next = fill(
     out,
@@ -412,6 +466,21 @@ function buildCamp(n: number, rng: Rng): Float32Array {
     },
     rng,
   );
+  if (motion) {
+    // 불꽃은 위로 날름거리며 옅어지고, 불티는 더 멀리 천천히 올라간다.
+    writeMotion(motion, fireStart, next, () => [
+      MOTION.stream,
+      gauss(motionRng) * 0.012,
+      -(0.03 + motionRng() * 0.05),
+      0.8 + motionRng() * 0.7,
+    ]);
+    writeMotion(motion, next, n, () => [
+      MOTION.stream,
+      gauss(motionRng) * 0.04,
+      -(0.08 + motionRng() * 0.1),
+      0.2 + motionRng() * 0.25,
+    ]);
+  }
   return out;
 }
 
@@ -460,22 +529,30 @@ function buildQuote(n: number, rng: Rng): Float32Array {
 }
 
 /** 9 end(마지막 판): 네 갈래 별과 먼지 */
-function buildStar(n: number, rng: Rng): Float32Array {
+function buildStar(n: number, rng: Rng, motion?: Float32Array): Float32Array {
   const out = new Float32Array(n * 2);
   const nDust = Math.round(n * 0.14);
   const next = fill(out, 0, n - nDust, starAt(0, 0, 0.5), rng);
   fill(out, next, nDust, dustAround(0.45), rng);
+  if (motion) {
+    // 별은 통째로 천천히 좌우로 돌며 숨 쉬고, 먼지는 그 둘레를 아주 느리게 돈다.
+    writeMotion(motion, 0, next, () => [MOTION.swing, 0.2, 0.05, 0.4]);
+    writeMotion(motion, next, n, () => [MOTION.spin, 0.05, 0, 0]);
+  }
   return out;
 }
 
 /**
  * 9 apply: 고리를 두른 행성(동아리가 늘 쓰는 표시). 둥근 몸은 한쪽이 더 빽빽해서 볼록해 보이고,
- * 기울어진 고리는 몸 뒤로 지나가는 쪽을 비워 앞뒤가 읽힌다. 점 62(몸) / 38(고리).
+ * 기울어진 고리는 몸 뒤로 지나가는 쪽이 가려져 앞뒤가 읽힌다. 점 62(몸) / 38(고리).
  */
 const PLANET_RADIUS = 0.27;
 const PLANET_RING = { a: 0.5, b: 0.13, tilt: -18, thick: 0.006 } as const;
 
-function buildPlanet(n: number, rng: Rng): Float32Array {
+/** 고리가 흐르는 빠르기(rad/s). 한 바퀴에 35초쯤. */
+const PLANET_RING_SPIN = 0.18;
+
+function buildPlanet(n: number, rng: Rng, motion?: Float32Array): Float32Array {
   const out = new Float32Array(n * 2);
   const nBody = Math.round(n * 0.62);
   const next = fill(
@@ -497,48 +574,94 @@ function buildPlanet(n: number, rng: Rng): Float32Array {
     rng,
   );
   const { a, b, tilt, thick } = PLANET_RING;
+  // 고리는 원으로 만들어 눌러서 기울인다. 이 원 위에서 돌리면 어느 때에나 같은 굵기의 고리로 남는다.
+  // 몸 뒤로 지나가는 쪽은 여기서 비우지 않고, 돌아가는 동안 셰이더가 가린다(MotionFrame.occlude).
   fill(
     out,
     next,
     n - nBody,
     (r) => {
-      for (;;) {
-        const phi = TAU * r();
-        const point = ellipseAt(0, 0, a, b, tilt, phi, thick, r);
-        // 고리의 뒤쪽 절반(sin < 0)은 몸에 가려진다.
-        const behind = Math.sin(phi) < 0 && Math.hypot(point[0], point[1]) < PLANET_RADIUS;
-        if (!behind) {
-          return point;
-        }
-      }
+      const phi = TAU * r();
+      const radius = a + gauss(r) * thick * 2;
+      const [x, y] = rotate(radius * Math.cos(phi), radius * Math.sin(phi) * (b / a), tilt);
+      return [x, y];
     },
     rng,
   );
+  if (motion) {
+    writeMotion(motion, next, n, () => [MOTION.spin, PLANET_RING_SPIN, 0, 0]);
+  }
   return out;
 }
 
+/** 고리 행성에서 고리 끝이 가운데에서 닿는 거리(단위 좌표) */
+export const PLANET_STILL_REACH = PLANET_RING.a;
+
 /**
- * 판 아홉 장의 형상을 만든다. 시드가 같으면 같은 결과가 나온다.
+ * 가만히 있는 그림으로 쓰는 고리 행성(404 화면). 판의 행성과 같은 모양이다.
+ * 판에서는 몸 뒤로 지나가는 고리를 셰이더가 가리지만 여기에는 셰이더가 없으므로, 뒤쪽 고리 가운데 몸에 가려질 점을 앞쪽으로 옮긴다.
+ */
+export function buildPlanetStill(n: number, seed: number): Float32Array {
+  const out = buildPlanet(n, mulberry(seed));
+  for (let k = Math.round(n * 0.62); k < n; k++) {
+    const x = out[k * 2] ?? 0;
+    const y = out[k * 2 + 1] ?? 0;
+    const [flatX, flatY] = rotate(x, y, -PLANET_RING.tilt);
+    if (flatY < 0 && Math.hypot(x, y) < PLANET_RADIUS) {
+      const [frontX, frontY] = rotate(flatX, -flatY, PLANET_RING.tilt);
+      out[k * 2] = frontX;
+      out[k * 2 + 1] = frontY;
+    }
+  }
+  return out;
+}
+
+/** 돌거나 뿜는 형상의 틀. 여기에 없는 형상은 움직이지 않는다. */
+const MOTION_FRAMES = {
+  rocket: STILL_FRAME,
+  camp: STILL_FRAME,
+  galaxy: { center: [0, 0], squash: GALAXY.squash, tilt: GALAXY.tilt, occlude: 0 },
+  planet: {
+    center: [0, 0],
+    squash: PLANET_RING.b / PLANET_RING.a,
+    tilt: PLANET_RING.tilt,
+    occlude: PLANET_RADIUS,
+  },
+} as const satisfies Record<string, ShapeMotion['frame']>;
+
+/**
+ * 판 아홉 장의 형상과, 다 모인 뒤 제자리에서 보이는 움직임을 만든다. 시드가 같으면 같은 결과가 나온다.
  * 점은 모두 쓴다(어느 형상이든 n개).
  */
-export function buildShapes(
+export function buildShapesWithMotion(
   n: number,
   maps: Record<DensityMapName, SampledMap>,
   seed: number,
   viewport: Viewport,
-): ShapeSet {
+): { shapes: ShapeSet; motions: ShapeMotions } {
   const rng = mulberry(seed);
+  // 움직임에 쓰는 난수는 따로 둔다. 형상의 난수 순서에 끼어들면 점 자리가 달라진다.
+  const motionRng = mulberry(seed + 1009);
+  const blank = () => new Float32Array(n * MOTION_STRIDE);
+  const moving = {
+    orbit: blank(),
+    star: blank(),
+    rocket: blank(),
+    camp: blank(),
+    galaxy: blank(),
+    planet: blank(),
+  };
   const wide = viewport === 'desktop';
   // 난수를 쓰는 순서가 바뀌면 모든 형상의 점 자리가 달라진다. 새 형상은 뒤에 붙인다.
   const logo = buildLogo(n, maps.logo, viewport, rng);
-  const orbit = buildOrbit(n, wide, rng);
+  const orbit = buildOrbit(n, wide, rng, moving.orbit);
   const pair = buildPair(n, maps.alomi, maps.dalomi, rng);
-  const star = buildStar(n, rng);
+  const star = buildStar(n, rng, moving.star);
   const quote = buildQuote(n, rng);
-  const planet = buildPlanet(n, rng);
-  const rocket = buildRocket(n, viewport, rng);
-  const camp = buildCamp(n, rng);
-  const galaxy = buildGalaxy(n, rng);
+  const planet = buildPlanet(n, rng, moving.planet);
+  const rocket = buildRocket(n, viewport, rng, moving.rocket, motionRng);
+  const camp = buildCamp(n, rng, moving.camp, motionRng);
+  const galaxy = buildGalaxy(n, rng, moving.galaxy);
   const shapes: ShapeSet = { logo, orbit, pair, rocket, camp, galaxy, quote, planet, star };
   // SHAPE_ORDER와 키가 어긋나지 않았는지 개발 중에 바로 드러나게 한다.
   SHAPE_ORDER.forEach((name) => {
@@ -546,5 +669,26 @@ export function buildShapes(
       throw new Error(`형상 ${name}의 점 수가 ${n}이 아니다`);
     }
   });
-  return shapes;
+  const motions: ShapeMotions = {
+    orbit: {
+      values: moving.orbit,
+      frame: { center: [0, 0], squash: ORBIT.b / ORBIT.a, tilt: ORBIT.tilt[viewport], occlude: 0 },
+    },
+    star: { values: moving.star, frame: STILL_FRAME },
+    rocket: { values: moving.rocket, frame: MOTION_FRAMES.rocket },
+    camp: { values: moving.camp, frame: MOTION_FRAMES.camp },
+    galaxy: { values: moving.galaxy, frame: MOTION_FRAMES.galaxy },
+    planet: { values: moving.planet, frame: MOTION_FRAMES.planet },
+  };
+  return { shapes, motions };
+}
+
+/** 판 아홉 장의 형상만. */
+export function buildShapes(
+  n: number,
+  maps: Record<DensityMapName, SampledMap>,
+  seed: number,
+  viewport: Viewport,
+): ShapeSet {
+  return buildShapesWithMotion(n, maps, seed, viewport).shapes;
 }

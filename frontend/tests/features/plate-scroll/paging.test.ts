@@ -5,6 +5,7 @@ import {
   canRetarget,
   easeOut,
   easePage,
+  focusRest,
   glideProgress,
   isFarJump,
   isNotch,
@@ -149,23 +150,23 @@ describe('glideProgress', () => {
 });
 
 describe('swipeDirection', () => {
-  it('조금 끌다 놓으면 제자리로 돌아간다', () => {
-    expect(swipeDirection(60, 0.1, VIEW)).toBe(0);
-    expect(swipeDirection(-60, -0.1, VIEW)).toBe(0);
+  it('톡 친 정도(24px 이하)는 제자리로 돌아간다', () => {
+    expect(swipeDirection(12, 0.1)).toBe(0);
+    expect(swipeDirection(-12, -0.1)).toBe(0);
   });
 
-  it('화면의 18% 넘게 끌면 그쪽으로 넘긴다', () => {
-    expect(swipeDirection(200, 0, VIEW)).toBe(1);
-    expect(swipeDirection(-200, 0, VIEW)).toBe(-1);
+  it('천천히라도 끌어서 놓으면 그쪽으로 한 판 넘긴다', () => {
+    expect(swipeDirection(40, 0.05)).toBe(1);
+    expect(swipeDirection(-40, -0.05)).toBe(-1);
   });
 
   it('짧아도 빠르게 튕기면 넘긴다', () => {
-    expect(swipeDirection(30, 0.8, VIEW)).toBe(1);
-    expect(swipeDirection(-30, -0.8, VIEW)).toBe(-1);
+    expect(swipeDirection(10, 0.8)).toBe(1);
+    expect(swipeDirection(-10, -0.8)).toBe(-1);
   });
 
   it('많이 끌었어도 마지막에 반대로 튕기면 튕긴 쪽을 따른다', () => {
-    expect(swipeDirection(300, -0.8, VIEW)).toBe(-1);
+    expect(swipeDirection(300, -0.8)).toBe(-1);
   });
 });
 
@@ -216,6 +217,30 @@ describe('plateTopOf', () => {
   it('어느 판에도 들어 있지 않으면 null', () => {
     expect(plateTopOf(PLATES, 5000)).toBeNull();
     expect(plateTopOf([], 0)).toBeNull();
+  });
+});
+
+describe('focusRest', () => {
+  it('가까운 판의 자리에서 초점이 다 보이면 그 자리 그대로다', () => {
+    expect(focusRest(PLATES, 900, 1200, 40, VIEW)).toBe(900);
+  });
+
+  it('초점이 다음 판에 있으면 앞 판이 아니라 그 판으로 간다', () => {
+    // 브라우저가 링크가 겨우 보일 만큼만 스크롤해서 가까운 판은 앞 판(0)이다.
+    expect(focusRest(PLATES, 0, 1000, 40, VIEW)).toBe(900);
+  });
+
+  it('화면보다 긴 판 안에서는 초점이 가운데 오게 하되 판을 벗어나지 않는다', () => {
+    const tall: PlateSpan[] = [
+      { top: 0, height: 900 },
+      { top: 900, height: 2000 },
+    ];
+    expect(focusRest(tall, 900, 2300, 40, VIEW)).toBe(1870);
+    expect(focusRest(tall, 900, 2860, 40, VIEW)).toBe(2000);
+  });
+
+  it('어느 판에도 들지 않은 요소면 가까운 판의 자리를 쓴다', () => {
+    expect(focusRest(PLATES, 900, 99000, 40, VIEW)).toBe(900);
   });
 });
 

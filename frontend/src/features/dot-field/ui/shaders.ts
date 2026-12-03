@@ -7,6 +7,8 @@ precision highp float;
 
 in vec2 a_from;     // 판 i의 점 (문서 좌표)
 in vec2 a_to;       // 판 i+1의 점
+in vec4 a_fromMotion; // 판 i에서 다 모인 뒤의 움직임: x 종류, yzw 값 (lib/motion.ts)
+in vec4 a_toMotion;   // 판 i+1의 움직임
 in vec4 a_misc;     // x 지연, y curl, z 크기(CSS px), w 위상
 in float a_speed;
 
@@ -19,6 +21,11 @@ uniform float u_fieldStart; // 이 번호부터는 형상이 아니라 배경의
 uniform vec2 u_dotScale;    // 형상의 점 크기 배율: x 출발 판, y 도착 판
 uniform float u_wander;     // 흩어진 별이 떠도는 반지름 (CSS px). 0이면 정지
 uniform vec3 u_sparkle[3];  // 첫 판의 네 갈래 별: 중심 xy(문서 좌표)와 반지름. 반지름 0은 없음
+uniform float u_motion;     // 형상의 움직임 세기. 0이면 정지
+uniform vec2 u_centerFrom;  // 판 i의 도는 틀: 가운데(문서 좌표)
+uniform vec3 u_frameFrom;   //   x 눌린 비율, y 기울기(rad), z 가리는 반지름(px)
+uniform vec2 u_centerTo;    // 판 i+1의 도는 틀
+uniform vec3 u_frameTo;
 uniform vec2 u_viewport;    // CSS px
 uniform float u_dpr;
 
@@ -27,6 +34,50 @@ out float v_extent;         // 점 스프라이트 한 변 (장치 px)
 
 float smoother(float t) {
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+// 다 모인 형상이 제자리에서 보이는 움직임. p를 옮긴 자리를 돌려주고, scale에 점 크기 배율을 적는다.
+vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale) {
+  scale = 1.0;
+  if (m.x < 0.5) {
+    return p;
+  }
+  if (m.x < 1.5) {
+    // 돌기: 기울기를 풀고 눌린 것을 펴서 원반으로 만든 다음 돌리고, 다시 눌러 기울인다.
+    float c = cos(frame.y);
+    float s = sin(frame.y);
+    vec2 r = p - center;
+    // m.zw는 궤도 선에서 벗어난 거리다. 떼어 두었다가 돌린 뒤에 다시 붙인다.
+    vec2 level = vec2(r.x * c + r.y * s, r.y * c - r.x * s) - m.zw;
+    vec2 disc = vec2(level.x, level.y / frame.x);
+    float a = m.y * u_time * u_motion;
+    vec2 turned = vec2(disc.x * cos(a) - disc.y * sin(a), disc.x * sin(a) + disc.y * cos(a));
+    vec2 placed = vec2(turned.x, turned.y * frame.x) + m.zw;
+    vec2 back = vec2(placed.x * c - placed.y * s, placed.x * s + placed.y * c);
+    // 원반의 뒤쪽 절반(위쪽)이 몸 뒤를 지날 때는 가린다.
+    scale = 1.0 - step(turned.y, 0.0) * step(length(back), frame.z);
+    return center + back;
+  }
+  if (m.x < 2.5) {
+    // 흐르기: 제자리에서 (y, z)만큼 흘러가며 옅어지고 처음으로 돌아온다.
+    float f = fract(u_time * m.w + phase * 0.15915494);
+    scale = mix(1.0, smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 1.0, f)), u_motion);
+    return p + m.yz * f * u_motion;
+  }
+  if (m.x < 3.5) {
+    // 오가기: 묶음이 함께 움직인다.
+    return p + m.yz * sin(u_time * m.w) * u_motion;
+  }
+  if (m.x < 4.5) {
+    // 깜박이기
+    scale = 1.0 + m.y * sin(u_time * m.w + m.z) * u_motion;
+    return p;
+  }
+  // 좌우로 돌며 커졌다 작아지기: 묶음이 통째로 움직여 모양이 흐려지지 않는다.
+  float turn = m.y * sin(u_time * m.w) * u_motion;
+  float grow = 1.0 + m.z * sin(u_time * m.w * 1.6 + 1.3) * u_motion;
+  vec2 q = p - center;
+  return center + vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn)) * grow;
 }
 
 void main() {
@@ -48,14 +99,19 @@ void main() {
     from = mix(from, s.xy + turned, inside);
   }
 
+  float fromScale;
+  float toScale;
+  from = moved(from, a_fromMotion, u_centerFrom, u_frameFrom, phase, fromScale);
+  vec2 to = moved(a_to, a_toMotion, u_centerTo, u_frameTo, phase, toScale);
+
   float e = smoother(clamp((u_t - delay * 0.3) / 0.7, 0.0, 1.0));
-  vec2 d = a_to - from;
+  vec2 d = to - from;
   // 배경의 별은 스크롤을 따라가지 않고 화면에 머문다. 판을 넘기면 다음 자리로 곧게 조금 옮겨 갈 뿐이다(휘어 돌지 않는다).
   float field = step(u_fieldStart, float(gl_VertexID));
   float bend = sin(3.14159265 * e) * curl * (1.0 - field);
   vec2 p = from + d * e + vec2(-d.y * bend * 0.35, d.x * bend);
   p.y -= u_scroll * (1.0 - field);
-  size *= mix(mix(u_dotScale.x, u_dotScale.y, e), 1.0, field);
+  size *= mix(mix(u_dotScale.x * fromScale, u_dotScale.y * toScale, e), 1.0, field);
 
   // 첫 등장: 점마다 제자리 둘레의 흩어진 자리에서 작은 먼지로 나타나, 살짝 돌면서 제자리로 모인다.
   // 한 점에서 퍼뜨리면 점들이 줄지어 달려 선으로 보이고, 화면 밖의 한 점이면 전부 그쪽에서 날아온다.

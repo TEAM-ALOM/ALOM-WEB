@@ -3,12 +3,12 @@
 import type { FocusEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+import { REDUCED_MOTION_QUERY } from '@/common/lib/display';
 import { PlateLabel } from '@/common/ui/PlateLabel';
 
 import { AVATAR_BOX, avatarPath, seedOf } from '../lib/avatar';
 import { REVIEW_INTERVAL_MS, REVIEWS, REVIEWS_ID, REVIEWS_TITLE } from '../lib/content';
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 /** 후기 순서대로의 얼굴 그림. 사람마다 모습이 다르다. 한 번만 만든다. */
 const AVATARS = REVIEWS.map((review, index) => avatarPath(seedOf(review.key), index));
 
@@ -74,6 +74,7 @@ export function Reviews() {
       ref={sectionRef}
       id={REVIEWS_ID}
       data-plate="reviews"
+      data-plate-label={REVIEWS_TITLE}
       className="relative flex min-h-svh snap-start flex-col justify-end overflow-hidden px-[5cqw] pt-[40svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
     >
       <PlateLabel>{REVIEWS_TITLE}</PlateLabel>
@@ -91,7 +92,7 @@ export function Reviews() {
               className={`col-start-1 row-start-1 max-w-[62rem] self-end transition-[opacity,visibility] ease-out ${shown ? 'delay-200 duration-700' : 'invisible opacity-0 duration-300'}`}
             >
               <Avatar path={AVATARS[index] ?? ''} className="mb-4 size-20 wide:mb-6 wide:size-28" />
-              <blockquote className="text-quote leading-[1.45] font-semibold text-pretty wide:text-quote-wide">
+              <blockquote className="text-quote leading-[1.45] font-semibold wide:text-quote-wide">
                 <p>&ldquo;{review.quote}&rdquo;</p>
               </blockquote>
               <figcaption className="mt-5 text-sm wide:mt-7 wide:text-base">

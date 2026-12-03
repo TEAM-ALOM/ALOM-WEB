@@ -1,12 +1,16 @@
+import { mulberry } from '@/common/lib/random';
+
 import type { ShapeName, Viewport } from './config';
 import { FIELD_DRIFT, FIELD_SEED, SHAPE_ORDER } from './config';
 import { driftField, placeField } from './field';
-import { mulberry } from './random';
+import type { ShapeMotions } from './motion';
+import { MOTION, MOTION_STRIDE, STILL_FRAME } from './motion';
 import type { ShapeSet } from './shapes';
 import { HERO_SPARKLES } from './shapes';
 
 /**
  * 판 하나 안에서 형상의 자리. 가운데(cx, cy)는 판 폭·높이에 대한 비율, w는 판 폭에 대한 형상 폭의 비율.
+ * 판이 그림 자리를 따로 알려 주면(PlateRect.room) cy 대신 그 자리의 한가운데에 놓인다.
  * dot은 점 크기의 배율(기본 1)이다. 좁은 자리에 점이 몰려 하얗게 뭉치는 형상은 점을 잘게 한다.
  */
 export interface Placement {
@@ -14,6 +18,8 @@ export interface Placement {
   cy: number;
   w: number;
   dot?: number;
+  /** 형상의 높이 ÷ 폭(기본 1). 그림 자리에 맞춰 줄일 때 높이를 이것으로 센다. */
+  tall?: number;
 }
 
 /** 판 사각형(문서 기준 CSS px). */
@@ -21,11 +27,38 @@ export interface PlateRect {
   top: number;
   height: number;
   width: number;
+  /**
+   * 그림이 들어갈 세로 자리. 판이 비워 둔 곳을 [data-dot-room]으로 알려 줄 때만 있다.
+   * 판 높이의 비율로만 놓으면, 화면이 낮을 때(카톡 같은 앱 안 브라우저) 내용이 판을 거의 다 차지해 그림이 글자 위에 겹친다.
+   */
+  room?: { top: number; height: number };
+}
+
+/** 자리가 정해진 판에서 그림이 자리 높이를 차지하는 몫의 상한 */
+const ROOM_FILL = 0.92;
+
+/**
+ * 판 위에서 형상의 가운데(문서 기준 CSS px)와 크기(px).
+ * 판이 자리를 알려 주면 그 한가운데에 놓고, 자리 높이를 넘지 않게 줄인다.
+ */
+export function spotOf(placement: Placement, plate: PlateRect): { x: number; y: number; size: number } {
+  const x = placement.cx * plate.width;
+  const size = placement.w * plate.width;
+  if (!plate.room) {
+    return { x, y: plate.top + placement.cy * plate.height, size };
+  }
+  return {
+    x,
+    y: plate.room.top + plate.room.height / 2,
+    size: Math.min(size, (plate.room.height * ROOM_FILL) / (placement.tall ?? 1)),
+  };
 }
 
 export const PLACEMENTS: Record<Viewport, Record<ShapeName, Placement>> = {
   mobile: {
-    logo: { cx: 0.5, cy: 0.47, w: 2.05 },
+    // 로고 전체가 보이게 놓는다. 화면의 두 배로 키워 잘랐을 때는 로고가 아니라 비스듬한 줄무늬로 읽혔고 문구와 겹쳤다.
+    // 양 끝의 가는 고리만 화면 밖으로 조금 나간다. 자리는 판이 알려 준다(제목과 문구 사이).
+    logo: { cx: 0.5, cy: 0.47, w: 1.14, tall: 0.634 },
     orbit: { cx: 0.5, cy: 0.475, w: 1.65 },
     pair: { cx: 0.5, cy: 0.64, w: 0.96 },
     // 기록이 있는 판 셋: 설명과 기록 한 줄 아래의 빈자리 한가운데에 놓는다.
@@ -58,9 +91,7 @@ export function placeShape(
   out: Float32Array,
   offset: number,
 ): void {
-  const originX = placement.cx * plate.width;
-  const originY = plate.top + placement.cy * plate.height;
-  const size = placement.w * plate.width;
+  const { x: originX, y: originY, size } = spotOf(placement, plate);
   const count = unit.length / 2;
   for (let k = 0; k < count; k++) {
     out[(offset + k) * 2] = originX + (unit[k * 2] ?? 0) * size;
@@ -106,6 +137,55 @@ export function placeAll(
   return out;
 }
 
+/** 판 하나의 도는 틀을 셰이더에 넘기는 꼴: [가운데 x, 가운데 y(문서 기준 CSS px), 눌린 비율, 기울기(rad), 가리는 반지름(px)] */
+export type PlateMotionFrame = readonly [number, number, number, number, number];
+
+/**
+ * 모든 판의 움직임을 버퍼 하나에 판 순서대로 쓴다(placeAll과 같은 차례, 점마다 MOTION_STRIDE칸).
+ * 형상 좌표로 적힌 길이(흘러가는 거리, 오가는 폭)는 판 위의 px로 바꾼다. 움직임이 없는 형상과 배경의 별은 0으로 남는다.
+ */
+export function placeMotions(
+  motions: ShapeMotions,
+  viewport: Viewport,
+  plates: readonly PlateRect[],
+  n: number,
+): { values: Float32Array; frames: PlateMotionFrame[] } {
+  const count = Math.min(plates.length, SHAPE_ORDER.length);
+  const values = new Float32Array(count * n * MOTION_STRIDE);
+  const frames: PlateMotionFrame[] = [];
+  for (let i = 0; i < count; i++) {
+    const name = SHAPE_ORDER[i];
+    const plate = plates[i];
+    const motion = name ? motions[name] : undefined;
+    const place = name ? PLACEMENTS[viewport][name] : undefined;
+    const frame = motion?.frame ?? STILL_FRAME;
+    const spot = place && plate ? spotOf(place, plate) : { x: 0, y: 0, size: 0 };
+    const { size } = spot;
+    frames.push([
+      spot.x + frame.center[0] * size,
+      spot.y + frame.center[1] * size,
+      frame.squash,
+      (frame.tilt * Math.PI) / 180,
+      frame.occlude * size,
+    ]);
+    if (!motion) {
+      continue;
+    }
+    const offset = i * n * MOTION_STRIDE;
+    values.set(motion.values, offset);
+    for (let k = 0; k < motion.values.length; k += MOTION_STRIDE) {
+      const kind = motion.values[k];
+      // 길이를 적은 칸만 px로 바꾼다: 흐르기·오가기는 a와 b, 돌기는 b와 c다.
+      const first = kind === MOTION.spin ? 2 : kind === MOTION.stream || kind === MOTION.sway ? 1 : 0;
+      if (first > 0) {
+        values[offset + k + first] = (motion.values[k + first] ?? 0) * size;
+        values[offset + k + first + 1] = (motion.values[k + first + 1] ?? 0) * size;
+      }
+    }
+  }
+  return { values, frames };
+}
+
 /** 판 번호의 형상에 쓰는 점 크기 배율. 형상이 없는 번호는 1이다. */
 export function dotScaleAt(viewport: Viewport, index: number): number {
   const name = SHAPE_ORDER[index];
@@ -114,11 +194,10 @@ export function dotScaleAt(viewport: Viewport, index: number): number {
 
 /** 첫 판의 네 갈래 별이 놓인 자리 [x, y, 반지름](문서 기준 CSS px). 통째로 움직일 때 중심으로 쓴다. */
 export function heroSparkles(viewport: Viewport, plate: PlateRect): [number, number, number][] {
-  const place = PLACEMENTS[viewport].logo;
-  const size = place.w * plate.width;
+  const { x, y, size } = spotOf(PLACEMENTS[viewport].logo, plate);
   return HERO_SPARKLES[viewport].map((sparkle) => [
-    place.cx * plate.width + sparkle.at[0] * size,
-    plate.top + place.cy * plate.height + sparkle.at[1] * size,
+    x + sparkle.at[0] * size,
+    y + sparkle.at[1] * size,
     sparkle.radius * size,
   ]);
 }

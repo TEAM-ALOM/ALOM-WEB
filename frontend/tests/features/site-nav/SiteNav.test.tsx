@@ -4,10 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { SiteNav } from '@/features/site-nav/ui/SiteNav';
 
 const EXPECTED = [
-  ['커리큘럼', '/#curriculum'],
-  ['활동', '/#activities'],
+  ['커리큘럼', '/curriculum'],
   ['아카이브', '/archive'],
-  ['아롬인들', '/member'],
   ['자주 묻는 질문', '/question'],
   ['지원', '/#apply'],
 ];

@@ -14,12 +14,21 @@ describe('Curriculum', () => {
   it('반 이름이 상세 페이지 링크이고 목적지가 11개 모두 다르다', () => {
     render(<Curriculum />);
 
-    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    const hrefs = screen
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'))
+      .filter((href) => href !== '/curriculum');
     expect(hrefs).toHaveLength(11);
     expect(new Set(hrefs).size).toBe(11);
     expect(screen.getByRole('link', { name: 'C언어반' })).toHaveAttribute('href', '/curriculum/c');
     expect(screen.getByRole('link', { name: 'AI - ML' })).toHaveAttribute('href', '/curriculum/ai-ml');
     expect(screen.getByRole('link', { name: '프로젝트반' })).toHaveAttribute('href', '/curriculum/project');
+  });
+
+  it('첫 갈래 아래에 반을 모두 모은 페이지로 가는 링크가 하나 있다', () => {
+    render(<Curriculum />);
+
+    expect(screen.getByRole('link', { name: '커리큘럼 전체 보기' })).toHaveAttribute('href', '/curriculum');
   });
 
   it('제목과 판 이름표를 단다', () => {

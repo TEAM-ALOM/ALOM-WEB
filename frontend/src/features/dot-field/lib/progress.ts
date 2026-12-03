@@ -1,5 +1,6 @@
+import { clamp01 } from '@/common/lib/math';
+
 import { FLOW_SPAN, FLOW_START } from './config';
-import { clamp01 } from './math';
 
 export interface Flow {
   /** 흐름의 출발 판 번호. 도착 판은 from + 1이다. */

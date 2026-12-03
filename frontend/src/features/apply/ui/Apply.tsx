@@ -13,7 +13,12 @@ export function Apply({ recruit = RECRUIT }: { recruit?: Recruit }) {
   const [first] = recruit.contacts;
 
   return (
-    <section id={APPLY_ID} data-plate="apply" className="relative min-h-svh snap-start overflow-hidden">
+    <section
+      id={APPLY_ID}
+      data-plate="apply"
+      data-plate-label={TITLE}
+      className="relative min-h-svh snap-start overflow-hidden"
+    >
       <PlateLabel>{TITLE}</PlateLabel>
       <p
         aria-hidden="true"

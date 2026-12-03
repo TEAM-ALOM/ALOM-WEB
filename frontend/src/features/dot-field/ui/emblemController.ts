@@ -1,21 +1,26 @@
+import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
+import { clamp01 } from '@/common/lib/math';
+
 import { buildAttributes } from '../lib/attributes';
 import type { EmblemName } from '../lib/config';
-import { EMBLEM_INTRO_DURATION_MS, EMBLEM_SEED, EMBLEM_SETTINGS, MAX_DPR, SETTINGS, viewportFor } from '../lib/config';
+import { EMBLEM_INTRO_DURATION_MS, EMBLEM_SEED, EMBLEM_SETTINGS, SETTINGS, viewportFor } from '../lib/config';
 import { layoutEmblem } from '../lib/emblems';
-import { clamp01 } from '../lib/math';
 import type { DotRenderer } from './renderer';
 import { createDotRenderer } from './renderer';
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const LOG_PREFIX = '엠블럼 캔버스:';
 
 export interface EmblemController {
   stop: () => void;
 }
 
+const NO_CONTROLLER: EmblemController = { stop: () => undefined };
+
 /**
  * 반 상세 페이지의 점 그림 하나를 그린다. 점 캔버스(controller.ts)와 같은 렌더러와 셰이더를 쓰고,
- * 같은 형상을 판 둘로 넣어(from = to) t = 0, scrollY = 0으로 그린다. 첫 등장 뒤에는 잔잔한 움직임과 별의 떠돎뿐이다.
+ * 판 둘에 같은 형상을 넣고 scrollY = 0, t = 0으로 그린다. 움직임은 처음 모이는 것과 잔잔한 흔들림, 별의 떠돎뿐이다.
+ * 형상을 바꾸는 길은 두지 않는다: 다른 반으로 가면 Next가 페이지를 통째로 다시 올려서 캔버스도 새로 만들어진다.
+ * (점이 앞 반의 형상에서 흘러가게 하는 코드가 있었지만 한 번도 실행되지 않았다.)
  * 움직임 줄이기이면 한 번만 그리고, 화면 밖이거나 탭이 가려지면 그리기를 멈춘다.
  * 쓸 수 없으면(WebGL2 없음 등) onUnavailable을 불러 캔버스를 떼게 한다.
  */
@@ -26,11 +31,11 @@ export function startEmblem(canvas: HTMLCanvasElement, name: EmblemName, onUnava
   } catch (error) {
     console.error(`${LOG_PREFIX} 렌더러를 만들지 못했다`, error);
     onUnavailable();
-    return { stop: () => undefined };
+    return NO_CONTROLLER;
   }
   if (!renderer) {
     onUnavailable();
-    return { stop: () => undefined };
+    return NO_CONTROLLER;
   }
 
   const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -63,7 +68,7 @@ export function startEmblem(canvas: HTMLCanvasElement, name: EmblemName, onUnava
     if (!renderer || width === 0 || height === 0) {
       return;
     }
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    const dpr = pixelRatio();
     if (width !== cssSize.width || height !== cssSize.height || dpr !== cssSize.dpr) {
       cssSize = { width, height, dpr };
       renderer.resize(width, height, dpr);

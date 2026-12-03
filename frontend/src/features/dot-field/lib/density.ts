@@ -1,4 +1,4 @@
-import type { Rng } from './random';
+import type { Rng } from '@/common/lib/random';
 
 /** 회색조 밀도 지도. data는 행 우선, 값이 클수록 점이 많이 떨어진다. */
 export interface DensityMap {

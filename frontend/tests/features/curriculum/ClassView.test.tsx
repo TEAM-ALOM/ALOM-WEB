@@ -24,7 +24,11 @@ describe('ClassView', () => {
   it('경로, 묶음, 진행 방식, 기수를 보여 준다', () => {
     view('algorithm');
 
-    expect(screen.getByRole('link', { name: '커리큘럼' })).toHaveAttribute('href', '/#curriculum');
+    // 같은 이름의 링크가 푸터에도 있다. 본문(article) 안의 경로 링크만 본다.
+    expect(within(screen.getByRole('article')).getByRole('link', { name: '커리큘럼' })).toHaveAttribute(
+      'href',
+      '/curriculum',
+    );
     const meta = screen.getAllByRole('term').map((term) => term.nextElementSibling?.textContent);
     expect(meta).toEqual(['주니어반', '스터디제', '18기']);
   });

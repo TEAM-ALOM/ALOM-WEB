@@ -15,6 +15,6 @@ export interface HeroContent {
 export const HERO_CONTENT: HeroContent = {
   alpha: { strong: 'AL', rest: 'pha' },
   omega: { strong: 'OM', rest: 'ega' },
-  organization: ['중앙학술', '개발동아리'],
-  tagline: ['다 함께 성장하는', '개발 동아리'],
+  organization: ['세종대학교', '중앙학술동아리'],
+  tagline: ['다 함께 성장하는', '개발 동아리, 아롬'],
 };

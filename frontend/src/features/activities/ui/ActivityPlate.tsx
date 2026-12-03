@@ -1,8 +1,8 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Display } from '@/common/ui/Display';
 import { OpenMark } from '@/common/ui/OpenMark';
-import { PlateLabel } from '@/common/ui/PlateLabel';
 
 import type { Activity } from '../lib/content';
 import { ACTIVITIES } from '../lib/content';
@@ -23,9 +23,9 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
     <section
       id={activity.id}
       data-plate={`activity-${index + 1}`}
+      data-plate-label={activity.label}
       className="relative min-h-svh snap-start overflow-hidden"
     >
-      <PlateLabel as="p">{SECTION_TITLE}</PlateLabel>
       <h2>
         <span className="sr-only">{activity.name}</span>
         <span aria-hidden="true">
@@ -57,7 +57,7 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
               <a
                 href={`#${other.id}`}
                 aria-current={other.id === activity.id ? 'true' : undefined}
-                className="text-dim aria-[current=true]:font-semibold aria-[current=true]:text-ink"
+                className="block pl-6 text-dim aria-[current=true]:font-semibold aria-[current=true]:text-ink"
               >
                 {other.name}
               </a>
@@ -80,47 +80,53 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
             <ul aria-labelledby={`${activity.id}-records`} className="flex shrink-0 wide:block">
               {records.items.map((item) => (
                 <li key={item.href} className="shrink-0 wide:border-t wide:border-rule">
-                  <ExternalRow href={item.href}>
+                  <RecordRow href={item.href}>
                     <span className="min-w-0 underline decoration-transparent underline-offset-4 group-hover:decoration-ink">
                       {item.label}
                       {item.note && (
                         <span className="ml-2 hidden text-[13px] font-normal text-dim wide:inline">{item.note}</span>
                       )}
                     </span>
-                  </ExternalRow>
+                  </RecordRow>
                 </li>
               ))}
             </ul>
             <div className="shrink-0 wide:border-t wide:border-rule">
-              <ExternalRow href={records.more.href} className="text-dim hover:text-ink">
+              <RecordRow href={records.more.href} className="text-dim hover:text-ink">
                 <span>{records.more.label}</span>
-              </ExternalRow>
+              </RecordRow>
             </div>
           </div>
         </div>
       ) : (
-        <p
-          className={`print-fade absolute right-[5cqw] left-[5cqw] max-w-[30em] text-[15px] leading-[1.6] [--print-from:0.56] [--print-to:0.76] ${descTop} wide:top-auto wide:right-auto wide:bottom-[7svh] wide:left-[2.5cqw] wide:max-w-[24em] wide:text-[19px]`}
+        <div
+          className={`print-fade absolute right-[5cqw] left-[5cqw] max-w-[30em] [--print-from:0.56] [--print-to:0.76] ${descTop} wide:top-auto wide:right-auto wide:bottom-[7svh] wide:left-[2.5cqw] wide:max-w-[24em]`}
         >
-          {activity.description}
-        </p>
+          <p className="text-[15px] leading-[1.6] wide:text-[19px]">{activity.description}</p>
+          {activity.more && (
+            <Link
+              href={activity.more.href}
+              className="group mt-3 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium underline decoration-dim underline-offset-4 -outline-offset-2 hover:decoration-ink wide:mt-4 wide:min-h-0 wide:text-[17px]"
+            >
+              {activity.more.label}
+              <OpenMark />
+            </Link>
+          )}
+        </div>
       )}
     </section>
   );
 }
 
-/** 새 탭으로 여는 줄. 줄 전체가 링크이고 화살표가 끝에 붙는다. 모바일에서는 옆으로 나란히 놓이는 낱개다. */
-function ExternalRow({ href, className = '', children }: { href: string; className?: string; children: ReactNode }) {
+/** 아카이브의 기록으로 가는 줄. 줄 전체가 링크이고 화살표가 끝에 붙는다. 모바일에서는 옆으로 나란히 놓이는 낱개다. */
+function RecordRow({ href, className = '', children }: { href: string; className?: string; children: ReactNode }) {
   return (
-    <a
+    <Link
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
       className={`group flex min-h-11 items-center gap-1.5 pr-5 text-[15px] leading-[1.35] font-medium whitespace-nowrap -outline-offset-2 wide:min-h-0 wide:justify-between wide:gap-3 wide:py-2 wide:pr-0 wide:whitespace-normal ${className}`}
     >
       {children}
-      <span className="sr-only">(새 탭)</span>
       <OpenMark />
-    </a>
+    </Link>
   );
 }

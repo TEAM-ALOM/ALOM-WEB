@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import type { NavLink } from '../lib/links';
 
 const FIXED_BUTTON =
-  'print-fade-load fixed [--print-delay:100ms] top-[18px] right-[5vw] z-30 text-sm font-medium mix-blend-difference wide:hidden';
+  'site-chrome print-fade-load fixed [--print-delay:100ms] top-[18px] right-[5vw] z-30 text-sm font-medium mix-blend-difference wide:hidden [view-transition-name:site-menu]';
 
 /** 모바일 메뉴. 네이티브 dialog라 Esc로 닫히고 포커스는 안에 갇힌다. */
 export function MenuDialog({ links }: { links: readonly NavLink[] }) {

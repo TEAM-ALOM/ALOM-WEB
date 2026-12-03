@@ -1,14 +1,22 @@
+import { REDUCED_MOTION_QUERY, wheelUnit } from '@/common/lib/display';
+import { focusTarget, hashTargetOf, isSamePage, plainLinkOf, pushHash } from '@/common/lib/links';
+import { PLATE_SELECTOR } from '@/common/lib/site';
+
 import type { PlateSpan, WheelSample } from '../lib/paging';
 import {
   canRetarget,
+  easeIn,
   easeOut,
   easePage,
   EPSILON,
+  focusRest,
   glideProgress,
   isFarJump,
   isNotch,
   isSurge,
+  JUMP_ARRIVE_MS,
   JUMP_FADE_MS,
+  JUMP_TRAVEL,
   keyDirection,
   PAGE_DURATION_MS,
   pageTarget,
@@ -23,9 +31,6 @@ import {
   swipeDirection,
 } from '../lib/paging';
 
-const PLATE_SELECTOR = 'section[data-plate]';
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-const LINE_PX = 16;
 /** 메뉴로 판을 건너뛰는 동안 html에 붙는 표시. 판과 점 캔버스가 이 동안 투명해진다(globals.css). */
 const JUMP_ATTRIBUTE = 'data-plate-jump';
 /** 손가락이 이보다 오래 멈췄다 떼면 튕긴 것으로 보지 않는다(ms). */
@@ -35,9 +40,13 @@ const PRESSABLE = 'a, button, summary, input, select, textarea, [role="button"],
 /** 글자를 넣는 요소. 여기에 초점이 있으면 어떤 키도 판을 넘기지 않는다. */
 const EDITABLE = 'input, select, textarea, [contenteditable]';
 
-/** 한 손가락으로 끄는 동작. pending은 방향을 아직 모르는 상태, native는 브라우저에 맡긴 상태다. */
+/**
+ * 한 손가락으로 끄는 동작. pending은 방향을 아직 모르는 상태, native는 브라우저에 맡긴 상태다.
+ * queued는 판이 넘어가는 도중에 다시 민 것이다. 화면은 붙잡지 않고, 손을 떼면 가던 판에서 한 판 더 간다.
+ * ignored는 메뉴로 판을 건너뛰는 도중의 터치다. 받으면 지나가는 자리를 기준으로 다음 판을 골라, 도착할 판을 덮어쓴다.
+ */
 interface Drag {
-  mode: 'pending' | 'ours' | 'native';
+  mode: 'pending' | 'ours' | 'native' | 'queued' | 'ignored';
   startX: number;
   startY: number;
   startScroll: number;
@@ -77,7 +86,7 @@ interface Glide {
  * - 넘어가는 중에 반대로 밀면 되돌아가고, 거의 다 넘어간 뒤 다시 밀면 이어서 한 판 더 간다.
  * - 터치: 손가락을 따라가다 뗀 뒤 한 판.
  * - 스페이스, PageDown/PageUp, 화살표: 한 판.
- * - 같은 페이지의 앵커 링크(메뉴): 옆 판이면 넘길 때처럼 흘러가고, 판을 건너뛰면 흐리게 지웠다가 그 자리에서 다시 드러낸다.
+ * - 같은 페이지의 앵커 링크(메뉴): 옆 판이면 넘길 때처럼 흘러가고, 판을 건너뛰면 가는 쪽으로 미끄러지며 흐려졌다가 도착할 자리로 들어오며 드러난다.
  * - 그 밖의 스크롤(스크롤바, 화면 크기 변경, 끝에서의 브라우저 스크롤)이 판 사이에 멈추면 가까운 판으로 데려간다.
  * 넘어갈 판이 없거나 화면보다 긴 판 안에서는 브라우저 스크롤에 맡긴다.
  *
@@ -98,6 +107,8 @@ export function startPlateScroll(): () => void {
   let settleTimer = 0;
   let jumpTimer = 0;
   let drag: Drag | null = null;
+  /** 방금 초점을 받은 판 안의 요소. 그 초점 때문에 브라우저가 스크롤한 자리를 정리할 때만 본다. */
+  let focused: HTMLElement | null = null;
 
   const readPlates = (): PlateSpan[] =>
     Array.from(document.querySelectorAll<HTMLElement>(PLATE_SELECTOR), (plate) => {
@@ -127,6 +138,7 @@ export function startPlateScroll(): () => void {
   function glideTo(target: number, duration: number, ease: (t: number) => number, kind: Glide['kind']): void {
     stopGlide();
     window.clearTimeout(settleTimer);
+    focused = null;
     const current: Glide = { kind, from: window.scrollY, goal: target, startedAt: performance.now(), duration };
     glide = current;
     const step = (now: number) => {
@@ -170,12 +182,7 @@ export function startPlateScroll(): () => void {
     if (motionQuery.matches || event.ctrlKey || within(event.target, 'dialog')) {
       return;
     }
-    const unit =
-      event.deltaMode === WheelEvent.DOM_DELTA_LINE
-        ? LINE_PX
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? window.innerHeight
-          : 1;
+    const unit = wheelUnit(event);
     const sample: WheelSample = { time: event.timeStamp, size: Math.abs(event.deltaY) * unit };
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
       // 가로 스크롤과 delta 0은 넘기지 않는다. 다만 세로 동작이 이어지는 중에 섞여 든 것은 삼킨다.
@@ -258,11 +265,13 @@ export function startPlateScroll(): () => void {
       drag = null;
       return;
     }
+    // 판이 넘어가는 중이면 가던 판을 기준으로 삼는다. 지나가는 자리에서 다시 고르면 판 사이에 서거나 두 판을 건너뛴다.
+    const moving = glide?.kind === 'page';
     drag = {
-      mode: 'pending',
+      mode: jumpTimer ? 'ignored' : moving ? 'queued' : 'pending',
       startX: touch.clientX,
       startY: touch.clientY,
-      startScroll: window.scrollY,
+      startScroll: moving && glide ? glide.goal : window.scrollY,
       lastY: touch.clientY,
       lastTime: event.timeStamp,
       velocity: 0,
@@ -274,12 +283,23 @@ export function startPlateScroll(): () => void {
     if (!drag || drag.mode === 'native' || !touch) {
       return;
     }
+    if (drag.mode === 'ignored') {
+      swallow(event);
+      return;
+    }
     if (event.touches.length !== 1) {
       // 두 손가락(확대)으로 바뀌면 손을 뗀 것처럼 마무리한다.
       settle(0);
       return;
     }
     const dy = drag.startY - touch.clientY;
+    if (drag.mode === 'queued') {
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+      track(touch.clientY, event.timeStamp);
+      return;
+    }
     if (drag.mode === 'pending') {
       const vertical = Math.abs(dy) > Math.abs(drag.startX - touch.clientX);
       const target = vertical ? pageTarget(readPlates(), drag.startScroll, window.innerHeight, dy > 0 ? 1 : -1) : null;
@@ -292,27 +312,48 @@ export function startPlateScroll(): () => void {
       stopGlide();
     }
     event.preventDefault();
-    const elapsed = event.timeStamp - drag.lastTime;
-    if (elapsed > 0) {
-      drag.velocity = 0.6 * ((drag.lastY - touch.clientY) / elapsed) + 0.4 * drag.velocity;
-    }
-    drag.lastY = touch.clientY;
-    drag.lastTime = event.timeStamp;
+    track(touch.clientY, event.timeStamp);
     // 끄는 동안에는 손가락을 그대로 따라간다.
     window.scrollTo(0, drag.startScroll + dy);
   }
 
-  /** 손가락을 뗀 뒤: 충분히 끌었거나 튕겼으면 그쪽 판으로, 아니면 가까운 판으로 천천히 간다. */
+  /** 끄는 속도를 잰다(px/ms, 아래로 스크롤하는 쪽이 +). */
+  function track(y: number, time: number): void {
+    if (!drag) {
+      return;
+    }
+    const elapsed = time - drag.lastTime;
+    if (elapsed > 0) {
+      drag.velocity = 0.6 * ((drag.lastY - y) / elapsed) + 0.4 * drag.velocity;
+    }
+    drag.lastY = y;
+    drag.lastTime = time;
+  }
+
+  /** 손가락을 뗀 뒤: 끌었거나 튕겼으면 그쪽으로 한 판, 톡 친 정도면 가까운 판으로 천천히 간다. */
   function settle(velocity: number): void {
     const current = drag;
     drag = null;
+    if (current?.mode === 'ignored') {
+      return;
+    }
+    if (current?.mode === 'queued') {
+      const direction = swipeDirection(current.startY - current.lastY, velocity);
+      const target =
+        direction === 0 ? null : pageTarget(readPlates(), current.startScroll, window.innerHeight, direction);
+      // 톡 친 것이면 가던 판으로 그대로 간다.
+      if (target !== null && Math.abs(target - current.startScroll) > EPSILON) {
+        glideTo(target, PAGE_DURATION_MS, easePage, 'page');
+      }
+      return;
+    }
     if (current?.mode !== 'ours') {
       // 브라우저에 맡긴 스크롤은 멈춘 뒤에 자리를 살핀다.
       scheduleSettle();
       return;
     }
     const plates = readPlates();
-    const direction = swipeDirection(window.scrollY - current.startScroll, velocity, window.innerHeight);
+    const direction = swipeDirection(window.scrollY - current.startScroll, velocity);
     const target = direction === 0 ? null : pageTarget(plates, current.startScroll, window.innerHeight, direction);
     glideTo(
       target ?? restingTop(plates, window.scrollY, window.innerHeight),
@@ -335,6 +376,11 @@ export function startPlateScroll(): () => void {
     const direction = keyDirection(event.key, event.shiftKey);
     const blocked = event.key === ' ' ? PRESSABLE : EDITABLE;
     if (direction === 0 || within(event.target, 'dialog') || within(event.target, blocked)) {
+      return;
+    }
+    if (jumpTimer) {
+      // 건너뛰는 동안의 키는 버린다. 휠과 같다.
+      event.preventDefault();
       return;
     }
     const paging = glide?.kind === 'page' ? glide : null;
@@ -362,17 +408,24 @@ export function startPlateScroll(): () => void {
     root.removeAttribute(JUMP_ATTRIBUTE);
   }
 
-  /** 화면을 흐리게 지운 뒤 target으로 한 번에 옮기고 다시 드러낸다. */
+  /**
+   * 판을 건너뛴다. 가는 쪽으로 미끄러지며 흐려지고, 도착할 자리 조금 앞에서 드러나며 마저 들어온다.
+   * 사이의 판들은 보여 주지 않는다(여러 판이 한꺼번에 스치면 글자와 점이 어지럽다).
+   */
   function jumpTo(target: number): void {
     stopGlide();
     window.clearTimeout(restTimer);
     window.clearTimeout(settleTimer);
     window.clearTimeout(jumpTimer);
     gesture = null;
+    const travel = (target > window.scrollY ? 1 : -1) * window.innerHeight * JUMP_TRAVEL;
     root.setAttribute(JUMP_ATTRIBUTE, '');
+    glideTo(window.scrollY + travel, JUMP_FADE_MS, easeIn, 'page');
     jumpTimer = window.setTimeout(() => {
-      window.scrollTo(0, target);
+      stopGlide();
+      window.scrollTo(0, target - travel);
       cancelJump();
+      glideTo(target, JUMP_ARRIVE_MS, easeOut, 'page');
     }, JUMP_FADE_MS);
   }
 
@@ -381,25 +434,15 @@ export function startPlateScroll(): () => void {
    * 캡처 단계에서 받는다: next/link가 먼저 처리하면 라우터가 스크롤해 버린다(취소된 누름은 next/link가 넘긴다).
    */
   function onClick(event: MouseEvent): void {
-    if (motionQuery.matches || event.defaultPrevented || event.button !== 0) {
-      return;
-    }
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-    if (!(link instanceof HTMLAnchorElement) || (link.target !== '' && link.target !== '_self')) {
-      return;
-    }
-    const url = new URL(link.href);
-    const here = window.location;
-    if (url.origin !== here.origin || url.pathname !== here.pathname || url.search !== here.search) {
+    const link = motionQuery.matches || event.defaultPrevented ? null : plainLinkOf(event);
+    const url = link ? new URL(link.href) : null;
+    if (!url || !isSamePage(url, window.location)) {
       return;
     }
     const plates = readPlates();
+    const anchor = hashTargetOf(url);
     let target: number | null;
     if (url.hash.length > 1) {
-      const anchor = document.getElementById(decodeURIComponent(url.hash.slice(1)));
       target = anchor ? plateTopOf(plates, anchor.getBoundingClientRect().top + window.scrollY) : null;
     } else {
       // 해시 없이 지금 페이지로 가는 링크(로고)는 맨 위로 간다.
@@ -409,8 +452,11 @@ export function startPlateScroll(): () => void {
       return;
     }
     event.preventDefault();
-    if (url.hash !== here.hash) {
-      window.history.pushState(null, '', url.pathname + url.search + url.hash);
+    pushHash(url);
+    if (anchor) {
+      // 초점도 도착한 자리로 옮긴다(본문으로 건너뛰기, 메뉴의 지원). 화면만 옮기면 키보드는 누른 링크에 남는다.
+      // 한 박자 늦춘다: 메뉴(dialog)는 닫히면서 초점을 메뉴 버튼으로 되돌리므로, 그 뒤에 옮겨야 남는다.
+      window.requestAnimationFrame(() => focusTarget(anchor));
     }
     if (isFarJump(window.scrollY, target, window.innerHeight)) {
       jumpTo(target);
@@ -432,7 +478,15 @@ export function startPlateScroll(): () => void {
     if (motionQuery.matches || glide || drag || jumpTimer) {
       return;
     }
-    const target = restingTop(readPlates(), window.scrollY, window.innerHeight);
+    const plates = readPlates();
+    let target = restingTop(plates, window.scrollY, window.innerHeight);
+    // Tab으로 다음 판의 링크에 초점이 가면 브라우저는 그 링크가 겨우 보일 만큼만 스크롤한다.
+    // 그 자리에서 가까운 판은 앞 판이라, 그대로 돌려보내면 초점이 화면 밖에 남는다. 초점이 든 판으로 간다.
+    if (focused && focused === document.activeElement) {
+      const rect = focused.getBoundingClientRect();
+      target = focusRest(plates, target, rect.top + window.scrollY, rect.height, window.innerHeight);
+    }
+    focused = null;
     if (Math.abs(target - window.scrollY) > EPSILON) {
       glideTo(target, RETURN_DURATION_MS, easeOut, 'settle');
     }
@@ -442,6 +496,12 @@ export function startPlateScroll(): () => void {
     if (!glide && !motionQuery.matches) {
       scheduleSettle();
     }
+  };
+
+  const onFocusIn = (event: FocusEvent) => {
+    const target = event.target;
+    focused =
+      target instanceof HTMLElement && !within(target, 'dialog') && within(target, PLATE_SELECTOR) ? target : null;
   };
 
   /** 움직임 줄이기를 켜면 손을 떼고 CSS scroll-snap에 맡긴다. 끄면 다시 맡는다. */
@@ -467,6 +527,7 @@ export function startPlateScroll(): () => void {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('click', onClick, { capture: true });
   window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('focusin', onFocusIn);
   window.addEventListener('resize', scheduleSettle);
   motionQuery.addEventListener('change', onMotionChange);
   if (!motionQuery.matches) {
@@ -489,6 +550,7 @@ export function startPlateScroll(): () => void {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('click', onClick, { capture: true });
     window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('focusin', onFocusIn);
     window.removeEventListener('resize', scheduleSettle);
     motionQuery.removeEventListener('change', onMotionChange);
   };

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { mulberry } from '@/common/lib/random';
 import { FIELD_DRIFT, SHAPE_ORDER } from '@/features/dot-field/lib/config';
 import type { FieldPlate } from '@/features/dot-field/lib/field';
 import { driftField, placeField } from '@/features/dot-field/lib/field';
 import type { PlateRect } from '@/features/dot-field/lib/placement';
 import { placeAll } from '@/features/dot-field/lib/placement';
-import { mulberry } from '@/features/dot-field/lib/random';
 import type { ShapeSet } from '@/features/dot-field/lib/shapes';
 
 const PLATE: FieldPlate = { top: 2000, height: 900, width: 1440 };

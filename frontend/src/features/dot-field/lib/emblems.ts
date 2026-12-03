@@ -1,11 +1,12 @@
+import { rotate, TAU } from '@/common/lib/math';
+import type { Rng } from '@/common/lib/random';
+import { gauss, mulberry } from '@/common/lib/random';
+
 import type { EmblemName } from './config';
 import { EMBLEM_FILL, EMBLEM_HALO_SHARE, FIELD_SEED } from './config';
 import { placeField } from './field';
-import { rotate, TAU } from './math';
-import type { Rng } from './random';
-import { gauss, mulberry } from './random';
 import type { Point, PointMaker } from './shapes';
-import { DEG, fill, starAt } from './shapes';
+import { buildPlanetStill, DEG, fill, PLANET_STILL_REACH, starAt } from './shapes';
 
 /**
  * 반 상세 페이지의 엠블럼. 공식 상표는 베끼지 않고 우리가 그린 기호를 점으로 찍는다.
@@ -161,22 +162,52 @@ function partsAdvancedC(): Part[] {
   ];
 }
 
-/** python: 굵은 S자 몸(호 둘, 꼬리 쪽으로 가늘어짐), 둥근 머리와 갈라진 혀. */
-function partsPython(): Part[] {
-  const head: Point = at(0, -0.17, 0.17, 330);
-  const heading: Point = [0.5, 0.866];
-  const front: Point = [head[0] + heading[0] * 0.1, head[1] + heading[1] * 0.1];
-  const tine = (deg: number): Point => {
-    const [dx, dy] = rotate(heading[0] * 0.1, heading[1] * 0.1, deg);
-    return [front[0] + dx, front[1] + dy];
+/** 가운데 (cx, cy), 크기 w × h, 모서리 반지름 radius인 둥근 사각형 안인지. */
+function inRound(x: number, y: number, cx: number, cy: number, w: number, h: number, radius: number): boolean {
+  const dx = Math.abs(x - cx) - (w / 2 - radius);
+  const dy = Math.abs(y - cy) - (h / 2 - radius);
+  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) <= radius;
+}
+
+/** 상자 [x0, y0, x1, y1] 안에서 inside가 참인 자리만 고르게 채운다. */
+function region(
+  box: readonly [number, number, number, number],
+  area: number,
+  inside: (x: number, y: number) => boolean,
+): Part {
+  const [x0, y0, x1, y1] = box;
+  return {
+    area,
+    make: (r) => {
+      for (;;) {
+        const x = x0 + r() * (x1 - x0);
+        const y = y0 + r() * (y1 - y0);
+        if (inside(x, y)) {
+          return [x, y];
+        }
+      }
+    },
   };
-  return [
-    arc(0, -0.17, 0.17, 0.17, 90, 330, 0.11),
-    arc(0, 0.17, 0.17, 0.17, 270, 510, (u) => 0.11 * (1 - 0.85 * u)),
-    disc(head[0] + heading[0] * 0.03, head[1] + heading[1] * 0.03, 0.08),
-    segment(front, tine(24), 0.016),
-    segment(front, tine(-24), 0.016),
-  ];
+}
+
+/** 두 마리 사이의 틈(한쪽 몫)과 눈 구멍의 반지름. 둘레에 흩는 먼지가 메우지 않을 만큼 넉넉히 잡는다. */
+const PYTHON_GAP = 0.034;
+const PYTHON_EYE = 0.058;
+
+/** 뱀 한 마리: 위쪽 가운데의 머리 덩이와, 거기서 왼쪽으로 나와 아래로 감기는 몸. 머리에는 눈 구멍이 있다. */
+function inSnake(x: number, y: number): boolean {
+  if (Math.hypot(x + 0.085, y + 0.3) < PYTHON_EYE) {
+    return false;
+  }
+  const head = inRound(x, y, 0, -0.22, 0.4, 0.4 - PYTHON_GAP * 2, 0.1);
+  // 몸의 아래 절반은 다른 뱀의 머리 덩이와 닿지 않게 왼쪽 기둥에만 둔다.
+  const body = inRound(x, y, -0.265, 0, 0.33, 0.4, 0.1) && !(x > -0.2 - PYTHON_GAP && y > -PYTHON_GAP);
+  return head || body;
+}
+
+/** python: 서로 맞물린 뱀 두 마리. 한 마리를 반 바퀴 돌려 아래에 겹친다. */
+function partsPython(): Part[] {
+  return [region([-0.43, -0.42, 0.2, 0.2], 1, inSnake), region([-0.2, -0.2, 0.43, 0.42], 1, (x, y) => inSnake(-x, -y))];
 }
 
 /** algorithm: 3단 이진 트리. 노드 일곱(원판)과 그것을 잇는 가는 선. */
@@ -401,6 +432,71 @@ function assemble(n: number, parts: readonly Part[], rng: Rng): Float32Array {
 /** 엠블럼 하나의 점 좌표 [x0, y0, ...] n개. 시드가 같으면 같은 결과가 나온다. */
 export function buildEmblem(name: EmblemName, n: number, seed: number): Float32Array {
   return assemble(n, PARTS[name](), mulberry(seed));
+}
+
+/**
+ * 404 화면의 표시: 점으로 찍은 4, 고리 행성(0의 자리), 4. 가로 1 단위(x는 [-0.5, 0.5]), 세로는 NOT_FOUND_MARK.height 안에 든다.
+ * 4는 열린 모양(기둥, 빗금, 가로대)의 선분 셋이다. 글꼴을 읽어 찍지 않으므로 글꼴이 뜨기 전에도 같은 모양이다.
+ */
+export const NOT_FOUND_MARK = {
+  /** 표시 전체의 세로 크기(가로 = 1) */
+  height: 0.44,
+  /** 4 하나의 높이·폭·획 두께와, 가운데에서 떨어진 거리 */
+  digit: { height: 0.36, width: 0.22, stroke: 0.03, offset: 0.375 },
+  /** 행성의 고리 끝이 가운데에서 닿는 거리. 4에 닿지 않게 잡는다. */
+  planetReach: 0.235,
+  /** 점 가운데 행성이 쓰는 몫. 나머지를 4 둘이 반씩 나눈다. */
+  planetShare: 0.44,
+  /** 4의 점 가운데 획 둘레에 먼지로 흩는 몫과 그 퍼짐 */
+  dustShare: 0.1,
+  dustSpread: 0.012,
+} as const;
+
+function partsFour(cx: number): Part[] {
+  const { height, width, stroke } = NOT_FOUND_MARK.digit;
+  const top = -height / 2;
+  const bottom = height / 2;
+  // 기둥은 오른쪽에서 4분의 1 들어온 자리, 가로대는 위에서 3분의 2 내려온 자리.
+  const stem = cx + width * 0.24;
+  const bar = top + height * 0.68;
+  const left = cx - width / 2;
+  return [
+    segment([stem, top], [stem, bottom], stroke),
+    segment([stem, top], [left, bar], stroke),
+    segment([left, bar], [cx + width / 2, bar], stroke),
+  ];
+}
+
+/** 404 표시의 점 좌표 [x0, y0, ...] n개. 시드가 같으면 같은 결과가 나온다. */
+export function buildNotFoundMark(n: number, seed: number): Float32Array {
+  const { digit, planetReach, planetShare, dustShare, dustSpread } = NOT_FOUND_MARK;
+  const rng = mulberry(seed);
+  const out = new Float32Array(n * 2);
+  const nPlanet = Math.round(n * planetShare);
+  const scale = planetReach / PLANET_STILL_REACH;
+  buildPlanetStill(nPlanet, seed).forEach((value, index) => (out[index] = value * scale));
+  const nFirst = Math.round((n - nPlanet) / 2);
+  [
+    { cx: -digit.offset, start: nPlanet, count: nFirst },
+    { cx: digit.offset, start: nPlanet + nFirst, count: n - nPlanet - nFirst },
+  ].forEach(({ cx, start, count }) => {
+    const parts = partsFour(cx);
+    const total = parts.reduce((sum, part) => sum + part.area, 0);
+    const nDust = Math.round(count * dustShare);
+    let next = start;
+    parts.forEach((part, index) => {
+      const left = start + count - next;
+      const share = index === parts.length - 1 ? left : Math.min(left, Math.round((count * part.area) / total));
+      next = fill(out, next, share, part.make, rng);
+    });
+    // 획 위의 점 일부를 둘레로 조금 밀어 먼지로 만든다. 인쇄한 글자처럼 딱 잘린 가장자리가 되지 않는다.
+    for (let k = 0; k < nDust; k++) {
+      const at = (start + Math.floor(rng() * count)) * 2;
+      out[at] = (out[at] ?? 0) + gauss(rng) * dustSpread;
+      out[at + 1] = (out[at + 1] ?? 0) + gauss(rng) * dustSpread;
+    }
+  });
+  return out;
 }
 
 /** 통째로 돌며 커졌다 작아지는 네 갈래 별(단위 좌표). 큰 별 하나에만 쓴다. */

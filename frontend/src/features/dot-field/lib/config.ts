@@ -63,8 +63,6 @@ export const FIELD_DRIFT = 0.05;
 export const INTRO_DELAY_MS = 150;
 export const INTRO_DURATION_MS = 1000;
 
-export const MAX_DPR = 2;
-
 /** 판 번호 순서대로 놓이는 형상 */
 export const SHAPE_ORDER = ['logo', 'orbit', 'pair', 'rocket', 'camp', 'galaxy', 'quote', 'planet', 'star'] as const;
 
