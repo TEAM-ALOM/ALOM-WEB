@@ -75,7 +75,7 @@ export function Reviews() {
       id={REVIEWS_ID}
       data-plate="reviews"
       data-plate-label={REVIEWS_TITLE}
-      className="relative flex min-h-screen-now snap-start flex-col justify-end overflow-hidden px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
+      className="relative flex min-h-screen-now snap-start snap-always flex-col justify-end overflow-hidden px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
     >
       <PlateLabel>{REVIEWS_TITLE}</PlateLabel>
       <div

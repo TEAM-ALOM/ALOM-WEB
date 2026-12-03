@@ -11,7 +11,7 @@ export function Hero() {
   const { alpha, omega, organization, tagline } = HERO_CONTENT;
 
   return (
-    <section data-plate="hero" className="relative min-h-screen-now snap-start overflow-hidden">
+    <section data-plate="hero" className="relative min-h-screen-now snap-start snap-always overflow-hidden">
       <h1>
         <Display className="print-wipe-load absolute top-[10.5svh] left-[4.5cqw] text-hero [--print-delay:190ms] wide:top-[9.5svh] wide:left-[2.2cqw] wide:text-hero-wide">
           <b className="font-extrabold">{alpha.strong}</b>
