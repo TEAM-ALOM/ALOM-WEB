@@ -24,13 +24,12 @@ export const metadata: Metadata = {
   title: { default: SITE.title, template: `%s | ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
-  alternates: { canonical: '/' },
+  // 대표 주소(canonical)와 og:url은 여기에 적지 않는다. 물려받은 페이지가 제 주소를 홈이라고 알리게 된다. 페이지마다 정한다(common/lib/metadata.ts).
   // 공유 미리보기 그림은 opengraph-image.tsx가 만든다.
   openGraph: {
     type: 'website',
     siteName: SITE.name,
     locale: 'ko_KR',
-    url: '/',
     title: SITE.title,
     description: SITE.description,
   },

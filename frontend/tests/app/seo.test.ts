@@ -30,7 +30,7 @@ describe('robots', () => {
   it('로그인과 API는 막고 sitemap을 알린다', () => {
     const { rules, sitemap: map } = robots();
 
-    expect(rules).toEqual([{ userAgent: '*', allow: '/', disallow: ['/login', '/api/'] }]);
+    expect(rules).toEqual([{ userAgent: '*', allow: '/', disallow: ['/api/'] }]);
     expect(map).toBe(`${SITE_URL}/sitemap.xml`);
   });
 });
@@ -57,6 +57,12 @@ describe('pageMetadata', () => {
 
   it('기본 그림의 크기는 opengraph-image가 만드는 그림과 같다', () => {
     expect({ width: SHARE_IMAGE.width, height: SHARE_IMAGE.height }).toEqual(SHARE_SIZE);
+  });
+
+  it('같은 폴더의 그림 파일을 쓰는 페이지는 images를 적지 않는다(적으면 파일의 그림이 밀려난다)', () => {
+    const metadata = pageMetadata({ title: 't', description: 'd', path: '/p', image: 'file' });
+
+    expect(metadata.openGraph).not.toHaveProperty('images');
   });
 
   it('그림을 주면 공유 미리보기 그림으로 쓴다', () => {

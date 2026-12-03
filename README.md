@@ -49,6 +49,10 @@ uvicorn main:app --reload --port=8081
 
 또는 `docker compose up`.
 
+- `uvicorn`은 `backend` 폴더 안에서 실행한다. `templates` 같은 폴더를 상대 경로로 읽기 때문이다.
+- 백엔드가 뜨면 `http://localhost:8081/docs`에서 API 목록을 볼 수 있다.
+- 프런트가 로컬 백엔드를 보게 하려면 `frontend/.env.local`에 `BACKEND_URL=http://127.0.0.1:8081`을 적는다(적지 않아도 기본값이 이 주소다).
+
 백엔드는 `backend/.env`에서 아래 값을 읽는다. `.env` 파일은 커밋하지 않는다.
 
 | 변수 | 내용 |

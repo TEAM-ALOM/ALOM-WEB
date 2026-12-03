@@ -547,6 +547,8 @@ function buildStar(n: number, rng: Rng, motion?: Float32Array): Float32Array {
  * 기울어진 고리는 몸 뒤로 지나가는 쪽이 가려져 앞뒤가 읽힌다. 점 62(몸) / 38(고리).
  */
 const PLANET_RADIUS = 0.27;
+/** 점 가운데 몸이 차지하는 몫. 나머지가 고리다. */
+const PLANET_BODY_SHARE = 0.62;
 const PLANET_RING = { a: 0.5, b: 0.13, tilt: -18, thick: 0.006 } as const;
 
 /** 고리가 흐르는 빠르기(rad/s). 한 바퀴에 35초쯤. */
@@ -554,7 +556,7 @@ const PLANET_RING_SPIN = 0.18;
 
 function buildPlanet(n: number, rng: Rng, motion?: Float32Array): Float32Array {
   const out = new Float32Array(n * 2);
-  const nBody = Math.round(n * 0.62);
+  const nBody = Math.round(n * PLANET_BODY_SHARE);
   const next = fill(
     out,
     0,
@@ -603,7 +605,7 @@ export const PLANET_STILL_REACH = PLANET_RING.a;
  */
 export function buildPlanetStill(n: number, seed: number): Float32Array {
   const out = buildPlanet(n, mulberry(seed));
-  for (let k = Math.round(n * 0.62); k < n; k++) {
+  for (let k = Math.round(n * PLANET_BODY_SHARE); k < n; k++) {
     const x = out[k * 2] ?? 0;
     const y = out[k * 2 + 1] ?? 0;
     const [flatX, flatY] = rotate(x, y, -PLANET_RING.tilt);

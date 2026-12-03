@@ -9,7 +9,9 @@ describe('NotFoundView', () => {
     const { container } = render(<NotFoundView />);
 
     expect(screen.getByRole('heading', { level: 1, name: NOT_FOUND.title })).toBeInTheDocument();
-    expect(container.querySelector('h1 canvas')?.closest('[aria-hidden="true"]')).not.toBeNull();
+    const canvas = container.querySelector('h1 canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('홈과 주요 페이지로 돌아가는 링크가 있다', () => {

@@ -32,8 +32,10 @@ describe('buildNotFoundMark', () => {
   });
 
   it('행성의 고리는 4에 닿지 않는다', () => {
-    const { digit, planetReach } = NOT_FOUND_MARK;
+    const { digit, planetShare } = NOT_FOUND_MARK;
+    // 앞쪽 planetShare만큼이 행성의 점이다. 그 점들이 4의 안쪽 가장자리를 넘지 않는지 좌표로 본다.
+    const planet = xs.slice(0, Math.round(N * planetShare));
 
-    expect(planetReach).toBeLessThan(digit.offset - digit.width / 2);
+    expect(Math.max(...planet.map(Math.abs))).toBeLessThan(digit.offset - digit.width / 2);
   });
 });

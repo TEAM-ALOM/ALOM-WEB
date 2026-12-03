@@ -22,11 +22,12 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   if (!info) {
     return {};
   }
-  // 공유 미리보기 그림은 같은 폴더의 opengraph-image.tsx가 만든다.
+  // 공유 미리보기 그림은 같은 폴더의 opengraph-image.tsx가 만든다. 그래서 그림을 적지 않게 한다(image: 'file').
   return pageMetadata({
     title: info.name,
     description: blurbOf(info) ?? info.process[0] ?? SITE.description,
     path: classHref(info.slug),
+    image: 'file',
   });
 }
 

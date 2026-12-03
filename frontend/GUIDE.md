@@ -125,7 +125,7 @@ npm run dev        # 개발 서버를 켠다
 
 3. 비워 둔 칸(`[]`)은 상세 화면에서 그 구역이 통째로 숨는다. 채우지 못한 칸을 지어내지 말고 비워 둔다.
 4. `http://localhost:3000/curriculum`과 `/curriculum/<slug>`에서 확인한다.
-5. `npm test`를 돌린다. 반의 수를 확인하는 테스트가 실패하며 고칠 곳을 알려 준다(`tests/features/curriculum/classes.test.ts`의 "반이 11개이고 ...", `Curriculum.test.tsx`의 "목적지가 11개 모두 다르다"). 반을 일부러 더한 것이니 그 숫자를 새 반 수로 고친다.
+5. `npm test`를 돌린다. 반의 수를 적어 둔 테스트 여러 개가 실패한다. `tests/features/curriculum/` 아래 `classes.test.ts`, `Curriculum.test.tsx`, `ClassView.test.tsx`에 전체 반 수(11)와 묶음별 수(주니어 4, 시니어 7)가 적혀 있다. 반을 일부러 더한 것이니 실패 메시지가 가리키는 숫자를 새 반 수로 고친다.
 
 새 반의 점 그림은 없다(자리가 비어 보인다). 그림은 `src/features/dot-field/lib/emblems.ts`에서 선분·호·원 같은 부품을 조립해 만드는데, 처음에는 그림 없이 두어도 된다.
 
