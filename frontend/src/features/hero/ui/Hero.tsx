@@ -22,22 +22,26 @@ export function Hero() {
           <span className={REST}>{omega.rest}</span>
         </Display>
       </h1>
-      {/* 좁은 화면에서 로고 점 그림이 놓일 자리: 위 제목과 아래 문구 사이. 화면 높이가 달라도 글자와 겹치지 않게 한다. */}
+      {/*
+        좁은 화면에서 로고 점 그림이 놓일 자리. 위는 제목 글자의 가운데 높이까지 올라가서, 그림 끝이 넓은 화면처럼 글자 뒤로 지나간다.
+        아래는 문구 줄 위에서 멈춘다. 작은 글자 뒤로 점이 지나가면 읽기 어렵다. 화면이 낮으면 그림이 이 자리에 맞게 줄어든다.
+      */}
       <div
         data-dot-room
         aria-hidden="true"
-        className="absolute inset-x-0 top-[calc(10.5svh_+_var(--text-hero)_*_0.8_+_8px)] bottom-[calc(6svh_+_var(--text-hero)_*_0.8_+_146px)] wide:hidden"
+        className="absolute inset-x-0 top-[calc(10.5svh_+_var(--text-hero)_*_0.45)] bottom-[calc(6svh_+_var(--text-hero)_*_0.8_+_86px)] wide:hidden"
       />
       <p className="print-fade-load absolute top-[11svh] right-[2.5cqw] hidden text-right text-[15px] leading-[1.4] [--print-delay:330ms] wide:block">
         <Lines lines={organization} />
       </p>
-      <div className="print-fade-load absolute bottom-[calc(6svh_+_var(--text-hero)_*_0.8_+_22px)] left-[5cqw] [--print-delay:380ms] wide:bottom-[6svh] wide:left-[2.5cqw]">
+      {/* 좁은 화면에서는 문구와 버튼이 한 줄에 마주 놓인다(문구 왼쪽, 버튼 오른쪽). 위아래로 쌓으면 그림 자리가 그만큼 줄어든다. */}
+      <div className="print-fade-load absolute right-[5cqw] bottom-[calc(6svh_+_var(--text-hero)_*_0.8_+_22px)] left-[5cqw] flex items-end justify-between gap-4 [--print-delay:380ms] wide:right-auto wide:bottom-[6svh] wide:left-[2.5cqw] wide:block">
         <p className="text-[19px] leading-[1.35] font-semibold wide:text-2xl">
           <Lines lines={tagline} />
         </p>
         <a
           href={`#${APPLY_ID}`}
-          className="mt-4 inline-block bg-ink px-4 py-2.5 text-sm font-semibold text-paper wide:mt-5 wide:text-base"
+          className="inline-block shrink-0 bg-ink px-4 py-2.5 text-sm font-semibold text-paper wide:mt-5 wide:text-base"
         >
           {isRecruiting(RECRUIT) ? '지금 지원하기' : '모집 안내'}
         </a>

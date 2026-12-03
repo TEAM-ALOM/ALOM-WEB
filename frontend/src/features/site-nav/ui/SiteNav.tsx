@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { NAV_LINKS } from '../lib/links';
+import { MENU_LINKS, NAV_LINKS } from '../lib/links';
 import { MenuDialog } from './MenuDialog';
 
 /**
@@ -23,7 +23,7 @@ export function SiteNav() {
           ))}
         </ul>
       </nav>
-      <MenuDialog links={NAV_LINKS} />
+      <MenuDialog links={MENU_LINKS} />
     </>
   );
 }

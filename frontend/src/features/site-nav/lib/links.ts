@@ -10,3 +10,9 @@ export const NAV_LINKS: readonly NavLink[] = [
   { href: '/question', label: '자주 묻는 질문' },
   { href: '/#apply', label: '지원' },
 ];
+
+/**
+ * 좁은 화면의 메뉴에 놓는 목록. 맨 위에 홈이 있다.
+ * 넓은 화면의 줄 메뉴에는 넣지 않는다: 왼쪽 위 로고가 바로 옆에서 같은 일을 한다. 좁은 화면에서는 로고만으로는 홈으로 가는 길이 눈에 띄지 않는다.
+ */
+export const MENU_LINKS: readonly NavLink[] = [{ href: '/', label: '홈' }, ...NAV_LINKS];

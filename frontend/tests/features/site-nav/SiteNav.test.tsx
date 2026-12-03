@@ -18,13 +18,13 @@ describe('SiteNav', () => {
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(EXPECTED);
   });
 
-  it('모바일 메뉴 dialog에도 같은 링크가 들어 있다', () => {
+  it('모바일 메뉴 dialog에는 맨 위에 홈이 있고 나머지는 같은 링크다', () => {
     render(<SiteNav />);
 
     const dialog = document.querySelector('dialog');
     expect(dialog).not.toBeNull();
     const links = within(dialog as HTMLElement).getAllByRole('link', { hidden: true });
-    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual(EXPECTED);
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([['홈', '/'], ...EXPECTED]);
     expect(screen.getByRole('button', { name: '메뉴' })).toBeInTheDocument();
   });
 });

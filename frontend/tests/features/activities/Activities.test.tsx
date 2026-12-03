@@ -38,6 +38,17 @@ describe('Activities', () => {
     NAMES.forEach((name) => expect(screen.getByRole('heading', { name })).toBeInTheDocument());
   });
 
+  it('한 줄 제목인 판(데모데이)만 점 그림 자리를 알리고, 아래 조각은 넓은 화면에서만 보인다', () => {
+    const { container } = render(<Activities />);
+
+    const rooms = [...container.querySelectorAll('[data-dot-room]')];
+    expect(rooms.map((room) => room.closest('[data-plate]')?.id)).toEqual(['demo-day']);
+    const pieces = [...container.querySelectorAll('#demo-day h2 [aria-hidden="true"] > *')];
+    expect(pieces.map((piece) => piece.textContent)).toEqual(['데모데이', '데이']);
+    expect(pieces[0]?.querySelector('span')).toHaveClass('wide:hidden');
+    expect(pieces[1]).toHaveClass('hidden', 'wide:block');
+  });
+
   it('판마다 활동 링크 네 개가 해당 판으로 가고 지금 판만 aria-current다', () => {
     const { container } = render(<Activities />);
 
@@ -105,7 +116,10 @@ describe('Activities', () => {
   });
 });
 
-/** 큰 글자 조각은 화면읽기에서 숨겨지지만 textContent에는 들어 있다. */
+/**
+ * 큰 글자 조각은 화면읽기에서 숨겨지지만 textContent에는 들어 있다.
+ * 데모데이는 좁은 화면에서 한 줄로 잇느라 둘째 조각("데이")이 두 번 들어 있다: 첫 조각 옆(좁은 화면용)과 아래(넓은 화면용).
+ */
 function visual(index: number): string {
-  return [['아롬', '다롬'], ['데모', '데이'], ['MT'], ['소모임']][index]?.join('') ?? '';
+  return [['아롬', '다롬'], ['데모', '데이', '데이'], ['MT'], ['소모임']][index]?.join('') ?? '';
 }

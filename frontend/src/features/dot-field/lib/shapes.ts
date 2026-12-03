@@ -55,8 +55,8 @@ export const DEG = Math.PI / 180;
  */
 export const HERO_SPARKLES: Record<Viewport, readonly { at: Point; radius: number }[]> = {
   mobile: [
-    { at: [0.36, 0.37], radius: 0.058 },
-    { at: [-0.4, 0.3], radius: 0.034 },
+    { at: [0.25, 0.26], radius: 0.042 },
+    { at: [-0.27, -0.2], radius: 0.022 },
   ],
   desktop: [
     { at: [0.435, 0.015], radius: 0.028 },
@@ -213,9 +213,9 @@ function buildGalaxy(n: number, rng: Rng, motion?: Float32Array): Float32Array {
 const ROCKET = {
   /**
    * 머리가 향하는 쪽(도). y는 아래가 +라서 음수가 위다.
-   * 좁은 화면에서는 거의 곧게 세운다: 비스듬하면 몸은 오른쪽, 불꽃은 왼쪽으로 갈려 가운데가 빈다.
+   * 좁은 화면에서도 비스듬히 눕힌다. 그림 전체(머리 끝부터 불꽃까지)의 가운데를 자리의 가운데에 맞추므로(shift) 한쪽으로 쏠려 보이지 않는다.
    */
-  heading: { mobile: -80, desktop: -58 },
+  heading: { mobile: -58, desktop: -58 },
   half: 0.085,
   tail: -0.2,
   /** 여기서부터 머리 끝까지 둥글게 좁아진다. */
@@ -224,8 +224,11 @@ const ROCKET = {
   window: { at: 0.13, radius: 0.036 },
   fin: { from: -0.27, to: -0.03, reach: 0.1 },
   flame: { from: -0.22, length: 0.42 },
-  /** 축을 따라 미는 거리. 넓은 화면은 불꽃까지 합친 전체가, 좁은 화면은 몸이 가운데에 온다. */
-  shift: { mobile: -0.11, desktop: 0.11 },
+  /**
+   * 축을 따라 미는 거리. 머리 끝부터 불꽃이 짙은 데까지를 한 덩어리로 보고 그 가운데가 자리의 가운데에 오게 한다.
+   * 좁은 화면에서 몸만 가운데에 두었을 때(-0.11)는 불꽃이 왼쪽 아래로 처져서 그림 전체가 가운데에서 비켜나 보였다.
+   */
+  shift: { mobile: -0.01, desktop: 0.11 },
 } as const;
 const ROCKET_STARS: readonly { at: Point; radius: number }[] = [
   { at: [-0.3, -0.3], radius: 0.05 },

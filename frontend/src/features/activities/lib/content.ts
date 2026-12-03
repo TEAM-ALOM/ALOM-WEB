@@ -10,6 +10,11 @@ export interface Activity {
   description: string;
   /** 지난 기록 목록. 없는 활동은 설명만 그린다. */
   records?: ActivityRecords;
+  /**
+   * 좁은 화면에서 제목 조각을 한 줄로 이어 왼쪽 위에 놓는다(넓은 화면에서는 그대로 두 곳에 나눠 놓는다).
+   * 아래쪽 큰 글자가 없어지므로 기록 줄 아래의 빈자리 전체가 점 그림의 자리가 된다. 기록 목록이 있는 판에서만 쓴다.
+   */
+  narrowOneLine?: boolean;
   /** 기록 목록이 없는 활동에서 설명 아래에 붙는 아카이브 링크 */
   more?: ActivityLink;
 }
@@ -52,6 +57,7 @@ export const ACTIVITIES: readonly Activity[] = [
     name: '데모데이',
     label: '프로젝트 발표회',
     titleParts: ['데모', '데이'],
+    narrowOneLine: true,
     description:
       '한 학기 동안 갈고 닦은 프로젝트를 직접 발표하고 뽐내는 시간이에요. “동아리 했어요”가 아니라 “이거 제가 만든 거예요”라고 말할 수 있게요.',
     records: {
