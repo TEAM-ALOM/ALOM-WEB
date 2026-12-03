@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
-import { easeOutCubic, TAU } from '@/common/lib/math';
+import { easeOutCubic } from '@/common/lib/math';
 import { lcg } from '@/common/lib/random';
 
 import type { EmblemName } from '../lib/config';
@@ -26,8 +26,10 @@ const NOT_FOUND_DOTS_MAX = 7000;
 /** 모이는 데 걸리는 시간(ms)과, 점마다 늦게 출발하는 가장 긴 비율 */
 const GATHER_MS = 900;
 const MAX_DELAY = 0.35;
-/** 진하기를 이만큼의 단계로 나눠, 단계마다 한 번에 칠한다. 점마다 따로 칠하면 프레임마다 천 번 넘게 칠한다. */
+/** 진하기를 이만큼의 단계로 나눠, 단계마다 진하기를 한 번만 바꾼다. */
 const ALPHA_STEPS = 8;
+/** 반지름 r인 동그라미와 넓이가 같은 네모의 한 변은 r·√π다. */
+const SQUARE_PER_RADIUS = Math.sqrt(Math.PI);
 /** 점 하나의 값 네 칸: 출발 자리 x·y(0..1), 늦는 정도, 반지름(px) */
 const STRIDE = 4;
 
@@ -107,15 +109,12 @@ function Still({ shape, seed, most = DOTS_MAX }: { shape: StillShape; seed: numb
           return;
         }
         context.globalAlpha = 0.25 + (0.65 * (step + 1)) / ALPHA_STEPS;
-        context.beginPath();
+        // 동그라미(arc) 대신 넓이가 같은 네모를 찍는다. 점이 몇 픽셀이라 모양 차이는 거의 안 보이고,
+        // 열한 장이 모이는 동안 arc가 스크롤 중 스크립트 시간의 대부분을 차지했다.
         for (let k = 0; k < bucket.length; k += 3) {
-          const x = bucket[k] ?? 0;
-          const y = bucket[k + 1] ?? 0;
-          const radius = bucket[k + 2] ?? 1;
-          context.moveTo(x + radius, y);
-          context.arc(x, y, radius, 0, TAU);
+          const side = (bucket[k + 2] ?? 1) * SQUARE_PER_RADIUS;
+          context.fillRect((bucket[k] ?? 0) - side / 2, (bucket[k + 1] ?? 0) - side / 2, side, side);
         }
-        context.fill();
       });
       context.globalAlpha = 1;
       if (progress < 1) {

@@ -55,7 +55,7 @@ common → features → views → app
 ## 6. 움직임
 
 - 움직임 줄이기 설정(`prefers-reduced-motion`)을 따른다. 자바스크립트에서는 `common/lib/display.ts`의 `REDUCED_MOTION_QUERY`로 확인한다.
-- 페이지는 `PageTransition`으로 감싼다. 떠나는 화면은 바로 사라지고 새 화면이 옅은 데서 나타난다. 메뉴의 페이지끼리 옮길 때 떠나는 화면이 별로 흩날리는 것은 `StarGather`가 맡는다.
+- 페이지는 `PageTransition`으로 감싼다. 떠나는 화면은 바로 사라지고 새 화면이 옅은 데서 나타난다. 메뉴의 페이지끼리 옮길 때 떠나는 화면이 별로 흩날리는 것은 `StarGather`가 맡는다. 새 화면은 별이 다 옅어진 뒤에 나타나므로, 흩날리는 시간(`BLOW_MIN_MS`)을 늘리면 그만큼 페이지가 늦게 보인다.
 - 스크롤에 따라 글자가 찍히는 효과는 `print-wipe`·`print-fade`, 페이지가 열릴 때 한 번 찍히는 효과는 `print-wipe-load`·`print-fade-load` 클래스를 쓴다.
 - 캔버스를 그릴 때 화소 밀도는 `pixelRatio()`로 얻는다(최대 2배). 화면 밖이거나 다 그렸으면 `requestAnimationFrame`을 멈춘다.
 
@@ -64,7 +64,7 @@ common → features → views → app
 - 메인의 점 캔버스는 `features/dot-field`에 있다. 형상의 좌표는 `lib/shapes.ts`, 판마다의 자리는 `lib/placement.ts`의 `PLACEMENTS`가 정한다.
 - 형상은 시드가 같으면 같은 결과가 나와야 한다. `Math.random()` 대신 `common/lib/random.ts`의 `mulberry(seed)`를 쓴다.
 - 좁은 화면에서 그림이 글자와 겹치면, 판 안에 `<div data-dot-room>`으로 그림 자리를 잡아 준다. 그림이 그 자리의 가운데에 놓이고 자리에 맞게 줄어든다.
-- 반 상세의 엠블럼과 404의 숫자는 2D 캔버스에 그리는 가만히 있는 그림이다(`ui/EmblemStill.tsx`).
+- 반 상세의 엠블럼과 404의 숫자는 2D 캔버스에 그리는 가만히 있는 그림이다(`ui/EmblemStill.tsx`). 점은 동그라미(`arc`) 대신 넓이가 같은 네모(`fillRect`)로 찍는다. 반 목록에서 열한 장이 한꺼번에 모일 때 `arc`가 무거웠다.
 
 ## 8. 새 페이지를 만들 때
 

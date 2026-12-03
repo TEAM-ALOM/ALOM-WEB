@@ -369,7 +369,7 @@ html[data-page-leave] :is(main > *, canvas[data-dot-field], [data-plate-label-ba
 
 /* 드러나기 시작하는 시각은 StarGather가 정한다: 흩날린 별이 다 사라져 화면이 빈 때다. */
 ::view-transition-new(.page-form) {
-  animation: page-arrive 420ms ease-out var(--page-arrive-delay, 60ms) both;
+  animation: page-arrive 300ms ease-out var(--page-arrive-delay, 60ms) both;
 }
 
 @keyframes page-arrive {
