@@ -1,6 +1,6 @@
 'use client';
 
-import type { FocusEvent } from 'react';
+import type { FocusEvent, PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { REDUCED_MOTION_QUERY } from '@/common/lib/display';
@@ -59,8 +59,10 @@ export function Reviews() {
     setActive(index);
   };
   const hold = {
-    onMouseEnter: () => setHovered(true),
-    onMouseLeave: () => setHovered(false),
+    // 마우스일 때만 멈춘다. iOS는 누를 때 mouseenter를 함께 보내고, 다른 곳을 누를 때까지 mouseleave를 보내지 않아서
+    // 이름을 한 번 누르면 넘김이 계속 멈춰 있었다.
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => event.pointerType === 'mouse' && setHovered(true),
+    onPointerLeave: () => setHovered(false),
     onFocus: () => setFocused(true),
     onBlur: (event: FocusEvent<HTMLElement>) => {
       if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -121,7 +123,7 @@ export function Reviews() {
                 type="button"
                 aria-pressed={shown}
                 onClick={() => choose(index)}
-                className={`relative block w-full cursor-pointer border-t pt-3 text-left text-sm -outline-offset-2 transition-colors duration-200 wide:pt-4 wide:text-base ${shown ? 'border-dim text-ink' : 'border-rule text-dim hover:border-dim hover:text-ink'}`}
+                className={`relative block w-full cursor-pointer border-t pt-3 pb-3 text-left text-sm -outline-offset-2 transition-colors duration-200 wide:pt-4 wide:pb-0 wide:text-base ${shown ? 'border-dim text-ink' : 'border-rule text-dim hover:border-dim hover:text-ink'}`}
               >
                 {shown && (
                   <span

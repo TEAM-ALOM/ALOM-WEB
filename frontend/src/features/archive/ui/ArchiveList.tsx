@@ -13,7 +13,6 @@ import {
   archiveTotals,
   firstImage,
   formatDate,
-  imageCount,
   KIND_LABEL,
   recordsOf,
   recordTitleTransition,
@@ -81,9 +80,7 @@ function ActivityCard({ entry }: { entry: ArchiveEntry }) {
           {cover && <Image src={cover.src} alt="" fill sizes="(min-width: 900px) 22vw, 45vw" className={PHOTO} />}
         </span>
         <CardTitle entry={entry} />
-        <span className="mt-1 block text-[13px] text-dim tabular-nums">
-          {entry.date ? `${formatDate(entry.date)} · ` : ''}사진 {imageCount(entry.blocks)}장
-        </span>
+        {entry.date && <span className="mt-1 block text-[13px] text-dim tabular-nums">{formatDate(entry.date)}</span>}
         {summary && (
           <span className="mt-2 hidden text-[15px] leading-[1.6] text-ink/80 wide:line-clamp-2">{summary}</span>
         )}

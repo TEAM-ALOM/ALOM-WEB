@@ -9,7 +9,6 @@ import {
   formatDate,
   groupLabel,
   groupOf,
-  imageCount,
   KIND_LABEL,
   recordTitleTransition,
   summaryOf,
@@ -18,7 +17,7 @@ import type { ArchiveEntry } from '../lib/types';
 
 const LINK = 'underline decoration-dim underline-offset-4';
 
-/** 기록 머리. 경로, 이름(h1), 한두 줄 소개, 묶음·날짜·기술·사진 수. */
+/** 기록 머리. 경로, 이름(h1), 한두 줄 소개, 묶음·날짜·기술. 사진 수는 적지 않는다(AGENTS.md). */
 export function RecordHeader({ entry }: { entry: ArchiveEntry }) {
   const group = groupOf(entry.slug);
   const summary = summaryOf(entry);
@@ -26,7 +25,6 @@ export function RecordHeader({ entry }: { entry: ArchiveEntry }) {
     { label: '묶음', value: group ? groupLabel(group) : KIND_LABEL[entry.kind] },
     ...(entry.date ? [{ label: '날짜', value: formatDate(entry.date) }] : []),
     ...(entry.tags ? [{ label: '기술', value: entry.tags.join(' · ') }] : []),
-    { label: '사진', value: `${imageCount(entry.blocks)}장` },
   ];
 
   return (

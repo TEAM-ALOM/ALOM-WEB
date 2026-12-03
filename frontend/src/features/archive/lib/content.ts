@@ -60,8 +60,6 @@ export const photosOf = (blocks: readonly Block[]): Photo[] =>
 
 export const firstImage = (blocks: readonly Block[]): Photo | undefined => photosOf(blocks)[0];
 
-export const imageCount = (blocks: readonly Block[]): number => photosOf(blocks).length;
-
 /** 처음 나오는 글 한 줄 */
 export function firstParagraph(blocks: readonly Block[]): string | undefined {
   for (const block of blocks) {

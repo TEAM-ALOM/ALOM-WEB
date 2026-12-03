@@ -21,13 +21,13 @@ beforeAll(() => {
 });
 
 describe('RecordView', () => {
-  it('프로젝트는 이름, 소개, 묶음·기술·사진 수, 본문 글을 그린다', () => {
+  it('프로젝트는 이름, 소개, 묶음·기술, 본문 글을 그린다. 사진 수는 적지 않는다', () => {
     render(<RecordView entry={entry('f3454851')} />);
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('PASSTIME');
     expect(screen.getByText(/행사 입장권 앱\.$/)).toBeInTheDocument();
     expect(screen.getByText('iOS · Android · Node')).toBeInTheDocument();
-    expect(screen.getByText('6장')).toBeInTheDocument();
+    expect(screen.queryByText(/^\d+장$/)).toBeNull();
     expect(screen.getByText(/학번과 비밀번호만으로 1초 만에/)).toBeInTheDocument();
   });
 
