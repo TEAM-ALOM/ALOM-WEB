@@ -95,9 +95,9 @@ afterEach(() => {
 });
 
 describe('startPlateScroll', () => {
-  it('브라우저 스냅은 시작할 때 한 번 끄고, 판을 넘긴 뒤에도 다시 켜지 않는다', () => {
+  it('브라우저 스냅은 직접 옮길 때(휠) 끄고, 다 옮긴 뒤에도 다시 켜지 않는다', () => {
     mount();
-    expect(scroller.style.scrollSnapType).toBe('none');
+    expect(scroller.style.scrollSnapType).toBe('');
 
     stream(FINGER);
     vi.advanceTimersByTime(1500);
@@ -317,174 +317,79 @@ describe('startPlateScroll', () => {
     expect(scrollY).toBe(0);
   });
 
-  describe('손가락으로 넘기기', () => {
+  describe('손가락으로 넘기기(브라우저에 맡긴다)', () => {
     /** 손가락 하나의 터치 이벤트. jsdom에는 Touch가 없어 필요한 값만 붙인다. */
-    function touch(type: string, y: number | null, x = 100, cancelable = true): Event {
-      const event = new Event(type, { bubbles: true, cancelable });
-      const touches = y === null ? [] : [{ clientX: x, clientY: y }];
-      Object.defineProperty(event, 'touches', { value: touches });
-      Object.defineProperty(event, 'timeStamp', { value: performance.now() });
-      window.dispatchEvent(event);
+    function touch(type: string, y: number | null, target: EventTarget = window): Event {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'touches', { value: y === null ? [] : [{ clientX: 100, clientY: y }] });
+      target.dispatchEvent(event);
       return event;
     }
 
-    /** from에서 to까지 steps 프레임에 걸쳐 끌고 뗀다(화면 좌표, 위로 끌면 아래 판). */
-    function swipe(from: number, to: number, steps: number): void {
-      touch('touchstart', from);
-      for (let i = 1; i <= steps; i++) {
-        vi.advanceTimersByTime(FRAME);
-        touch('touchmove', from + ((to - from) * i) / steps);
-      }
-      touch('touchend', null);
-    }
-
-    it('세게 튕겨도 한 판만 넘어간다', () => {
+    it('끄는 터치는 막지도 직접 옮기지도 않는다(브라우저의 스크롤과 scroll-snap이 맡는다)', () => {
       mount();
-      swipe(700, 100, 4);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW);
-    });
-
-    it('천천히 조금만 끌어도 한 판 넘어간다', () => {
-      mount();
-      swipe(500, 460, 20);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW);
-    });
-
-    it('톡 친 정도는 제자리에 있다', () => {
-      mount();
-      swipe(500, 490, 10);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(0);
-    });
-
-    it('화면보다 긴 판에서는 한 번 밀면 그 판의 끝까지, 한 번 더 밀면 다음 판으로 간다(브라우저 스크롤에 맡기지 않는다)', () => {
-      mount(4, { 1: VIEW + 200 });
-      scrollY = VIEW;
-
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW + 200);
-
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW * 2 + 200);
-
-      // 되돌아올 때는 긴 판의 끝이 보이는 자리, 그다음이 판의 처음이다.
-      swipe(400, 700, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW + 200);
-      swipe(400, 700, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW);
-    });
-
-    it('마지막 판에서 더 내리려는 터치는 받지 않고 버린다. 그 뒤에 올리면 앞 판으로 간다', () => {
-      mount();
-      scrollY = VIEW * 4;
-
-      touch('touchstart', 700);
-      vi.advanceTimersByTime(FRAME);
-      const moved = touch('touchmove', 500);
-      touch('touchend', null);
-      vi.advanceTimersByTime(1500);
-      // 브라우저에 넘기지 않는다: 넘기면 문서가 끌리며 주소창과 앱의 띠가 움직인다.
-      expect(moved.defaultPrevented).toBe(true);
-      expect(scrollY).toBe(VIEW * 4);
-
-      swipe(400, 700, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW * 3);
-    });
-
-    it('맨 위 판을 벗어나면 브라우저가 세로 터치로 상자를 끌지 못하게 막고, 맨 위에서는 푼다', () => {
-      mount();
-      expect(scroller.style.touchAction).toBe('');
-
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW);
-      // 가로로 넘기는 줄과 두 손가락 확대는 남긴다.
-      expect(scroller.style.touchAction).toBe('pan-x pinch-zoom');
-
-      swipe(400, 700, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(0);
-      expect(scroller.style.touchAction).toBe('');
-
       scrolledTo(VIEW * 2);
-      expect(scroller.style.touchAction).toBe('pan-x pinch-zoom');
-      stop();
-      expect(scroller.style.touchAction).toBe('');
-    });
-
-    it('마지막 판에서 첫 움직임이 옆으로 치우쳐도 브라우저에 넘기지 않는다. 그 뒤에 올리면 앞 판으로 간다', () => {
-      mount();
-      scrolledTo(VIEW * 4);
+      written = [];
 
       touch('touchstart', 700);
-      vi.advanceTimersByTime(FRAME);
-      // 손가락이 닿으며 옆으로 3px, 위로 1px 떨린다. 아직 방향을 정하지 않는다.
-      touch('touchmove', 699, 103);
-      vi.advanceTimersByTime(FRAME);
-      const moved = touch('touchmove', 500, 106);
-      touch('touchend', null);
-      vi.advanceTimersByTime(1500);
-      expect(moved.defaultPrevented).toBe(true);
-      expect(scrollY).toBe(VIEW * 4);
-
-      swipe(400, 700, 6);
-      vi.advanceTimersByTime(1500);
-      expect(scrollY).toBe(VIEW * 3);
-    });
-
-    it('막아 둔 동안에는 처음에 옆으로 조금 떨린 터치도 한 판 넘긴다', () => {
-      mount();
-      scrolledTo(VIEW);
-
-      touch('touchstart', 700);
-      vi.advanceTimersByTime(FRAME);
-      touch('touchmove', 699, 103);
-      for (let i = 1; i <= 6; i++) {
-        vi.advanceTimersByTime(FRAME);
-        touch('touchmove', 700 - i * 50, 104);
-      }
-      touch('touchend', null);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW * 2);
-    });
-
-    it('막아 둔 동안에는 취소할 수 없는 터치도 직접 옮겨 한 판 넘긴다(브라우저는 끌지 못한다)', () => {
-      mount();
-      scrolledTo(VIEW);
-
-      touch('touchstart', 700);
-      for (let i = 1; i <= 6; i++) {
-        vi.advanceTimersByTime(FRAME);
-        touch('touchmove', 700 - i * 50, 100, false);
-      }
-      touch('touchend', null);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW * 2);
-    });
-
-    it('가로로 끄는 터치(기록 줄)는 막아 둔 동안에도 브라우저에 맡긴다', () => {
-      mount();
-      scrolledTo(VIEW);
-
-      touch('touchstart', 500, 300);
-      vi.advanceTimersByTime(FRAME);
-      const moved = touch('touchmove', 498, 240);
-      touch('touchend', null);
-      vi.advanceTimersByTime(1500);
+      const moved = touch('touchmove', 400);
 
       expect(moved.defaultPrevented).toBe(false);
+      expect(written).toEqual([]);
+      expect(scroller.style.scrollSnapType).toBe('');
+    });
+
+    it('휠로 넘기던 중에 손가락이 닿으면 가던 판에 바로 놓고 브라우저 스냅을 다시 켠다', () => {
+      mount();
+      stream(FINGER);
+      vi.advanceTimersByTime(300);
+      expect(scrollY).toBeGreaterThan(0);
+      expect(scrollY).toBeLessThan(VIEW);
+      expect(scroller.style.scrollSnapType).toBe('none');
+
+      touch('touchstart', 500);
+
+      expect(scrollY).toBe(VIEW);
+      expect(scroller.style.scrollSnapType).toBe('');
+      // 놓은 뒤에는 더 움직이지 않는다.
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('손가락이 닿아 있는 동안에는 판 사이에 있어도 건드리지 않고, 다 뗀 뒤 멈춘 자리가 판 사이면 가까운 판으로 데려간다', () => {
+      mount();
+      touch('touchstart', 700);
+      scrolledTo(VIEW + 200);
+      vi.advanceTimersByTime(1000);
+      expect(scrollY).toBe(VIEW + 200);
+
+      touch('touchend', null);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('맨 위 판에서만 스크롤이 상자 밖으로 넘어가게 둔다(당겨서 새로고침). 다른 판에서는 CSS가 막는다', () => {
+      mount();
+      expect(scroller.style.getPropertyValue('overscroll-behavior-y')).toBe('auto');
+
+      scrolledTo(VIEW);
+      expect(scroller.style.getPropertyValue('overscroll-behavior-y')).toBe('');
+
+      scrolledTo(0);
+      expect(scroller.style.getPropertyValue('overscroll-behavior-y')).toBe('auto');
+    });
+
+    it('메뉴(dialog) 안의 터치는 상관하지 않는다', () => {
+      mount();
+      stream(FINGER);
+      vi.advanceTimersByTime(300);
+      const dialog = document.createElement('dialog');
+      document.body.append(dialog);
+
+      touch('touchstart', 500, dialog);
+
+      expect(scroller.style.scrollSnapType).toBe('none');
+      vi.advanceTimersByTime(1500);
       expect(scrollY).toBe(VIEW);
     });
 
@@ -501,22 +406,7 @@ describe('startPlateScroll', () => {
         vi.restoreAllMocks();
       });
 
-      it('터치로 밀면 미끄러지지 않고 다음 판에 바로 놓인다(자유 스크롤에 맡기지 않는다)', () => {
-        mount();
-        expect(scroller.style.scrollSnapType).toBe('none');
-
-        touch('touchstart', 700);
-        vi.advanceTimersByTime(FRAME);
-        const moved = touch('touchmove', 500);
-        touch('touchend', null);
-
-        // 시간을 흘리지 않아도 이미 다음 판이다.
-        expect(moved.defaultPrevented).toBe(true);
-        expect(scrollY).toBe(VIEW);
-        expect(scroller.style.touchAction).toBe('pan-x pinch-zoom');
-      });
-
-      it('휠과 키보드로도 한 판씩 바로 넘어간다', () => {
+      it('휠과 키보드로는 한 판씩 바로 넘어간다', () => {
         mount();
         stream(FINGER);
         expect(scrollY).toBe(VIEW);
@@ -526,54 +416,12 @@ describe('startPlateScroll', () => {
         expect(scrollY).toBe(VIEW * 2);
       });
 
-      it('마지막 판에서 더 내리려는 터치는 버리고, 판 사이에 놓이면 가까운 판에 바로 놓는다', () => {
+      it('판 사이에 멈추면 가까운 판에 바로 놓는다', () => {
         mount();
-        scrolledTo(VIEW * 4);
-        touch('touchstart', 700);
-        vi.advanceTimersByTime(FRAME);
-        expect(touch('touchmove', 500).defaultPrevented).toBe(true);
-        touch('touchend', null);
-        expect(scrollY).toBe(VIEW * 4);
-
         scrolledTo(VIEW * 2 + 300);
         vi.advanceTimersByTime(1500);
         expect(scrollY).toBe(VIEW * 2);
       });
-    });
-
-    it('첫 판에서 아래로 당기는 것은 브라우저에 맡긴다(당겨서 새로고침)', () => {
-      mount();
-
-      touch('touchstart', 300);
-      vi.advanceTimersByTime(FRAME);
-      const moved = touch('touchmove', 500);
-      touch('touchend', null);
-
-      expect(moved.defaultPrevented).toBe(false);
-      expect(scrollY).toBe(0);
-    });
-
-    it('넘어가는 도중에 다시 밀면 가던 판에서 딱 한 판 더 간다', () => {
-      mount();
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(300);
-      expect(scrollY).toBeLessThan(VIEW);
-
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW * 2);
-    });
-
-    it('넘어가는 도중에 톡 치면 가던 판에서 멈춘다', () => {
-      mount();
-      swipe(700, 400, 6);
-      vi.advanceTimersByTime(300);
-
-      swipe(500, 495, 3);
-      vi.advanceTimersByTime(1500);
-
-      expect(scrollY).toBe(VIEW);
     });
   });
 

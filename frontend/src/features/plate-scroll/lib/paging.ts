@@ -1,9 +1,6 @@
 /** 판 하나를 넘기는 데 걸리는 시간. 빠르게 튀지 않고 천천히 넘어가게 길게 잡았다. */
 export const PAGE_DURATION_MS = 1000;
 
-/** 손가락을 뗀 뒤 남은 거리를 가는 시간. 손가락이 이미 움직이고 있었으니 출발은 빠르고 끝만 느리다. */
-export const RELEASE_DURATION_MS = 900;
-
 /**
  * 트랙패드로 밀다 휠 이벤트가 이만큼 끊기면 손을 뗀 것으로 본다(ms).
  * GESTURE_GAP_MS보다 길어야 한다. 그래야 그 뒤에 들어온 이벤트가 늘 새 동작으로 읽힌다.
@@ -34,11 +31,6 @@ export const JUMP_ARRIVE_MS = 560;
 export const RETURN_DURATION_MS = 380;
 /** 넘어가는 중이라도 이만큼 진행됐으면 같은 방향으로 한 판 더 받는다. 그 전의 입력은 삼킨다. */
 const QUEUE_AFTER = 0.6;
-
-/** 손가락을 이 속도(px/ms)보다 빠르게 튕기면 거리가 짧아도 넘긴다. */
-const FLICK_SPEED = 0.35;
-/** 천천히 끌었을 때는 이만큼(px)만 끌어도 넘어간다. 폰에서는 한 번 밀면 무조건 한 판이다. 이보다 짧으면 톡 친 것으로 본다. */
-const SWIPE_MIN_PX = 24;
 
 /** 휠 이벤트가 이만큼 끊겼다 오면 새 동작으로 본다. */
 const GESTURE_GAP_MS = 120;
@@ -82,20 +74,6 @@ export const easeOut = (t: number): number => 1 - (1 - t) * (1 - t);
  */
 export const glideProgress = (startedAt: number, now: number, duration: number): number =>
   Math.min(Math.max((now - startedAt) / duration, 0), 1);
-
-/**
- * 손가락을 뗐을 때 어느 쪽으로 넘길지 정한다. 1 아래, -1 위, 0은 제자리로 돌아간다.
- * moved는 끈 거리(px, 아래로 스크롤하는 쪽이 +), velocity는 뗄 때의 속도(px/ms, 아래가 +)다.
- */
-export function swipeDirection(moved: number, velocity: number): 1 | -1 | 0 {
-  if (Math.abs(velocity) > FLICK_SPEED) {
-    return velocity > 0 ? 1 : -1;
-  }
-  if (Math.abs(moved) > SWIPE_MIN_PX) {
-    return moved > 0 ? 1 : -1;
-  }
-  return 0;
-}
 
 /** 앞 이벤트와 한참 떨어져 있으면 새 동작의 첫 이벤트다. */
 export function startsGesture(previous: WheelSample | null, current: WheelSample): boolean {
