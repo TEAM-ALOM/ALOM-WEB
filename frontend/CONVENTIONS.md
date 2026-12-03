@@ -1,0 +1,102 @@
+# 개발 컨벤션
+
+아롬 사이트를 고치는 사람이 읽는 문서다. 어디에 무엇을 두는지, 올리기 전에 무엇을 확인하는지를 적었다.
+시작 방법과 명령은 [README.md](./README.md)에 있다.
+
+Next.js는 16이다. 익숙한 버전과 API가 다를 수 있으니 새 API를 쓰기 전에 `node_modules/next/dist/docs/`의 해당 문서를 읽는다(`AGENTS.md`).
+
+## 1. 층과 폴더
+
+```
+common → features → views → app
+```
+
+- 화살표 방향으로만 불러온다. `common`은 `features`를 모르고, `features`는 `views`를 모른다. 거꾸로 import하면 lint가 막는다.
+- `app/`의 라우트 파일은 view를 부르고 `metadata`를 정하는 일만 한다. 화면은 `views/`가 조립한다.
+- 기능 하나는 `features/<기능>/ui`(컴포넌트)와 `features/<기능>/lib`(문구·타입·함수)로 나눈다.
+- 두 기능이 같이 쓰는 코드는 `common/`으로 올린다. 한 기능만 쓰면 그 기능 폴더에 둔다.
+- 같은 층끼리(feature가 다른 feature를) 불러오는 것은 lint가 막지 않지만, 푸터가 메뉴 목록을 쓰는 것처럼 꼭 필요한 때만 한다.
+
+## 2. 파일과 이름
+
+- `export default`는 쓰지 않는다. Next가 요구하는 파일(`page`, `layout`, `not-found`, `sitemap`, `robots`, `manifest`, `opengraph-image`)만 예외다.
+- 불러올 때는 `@/`(= `src/`)로 적는다. 같은 기능 폴더 안에서는 상대 경로(`../lib/content`)를 쓴다.
+- import 순서는 손으로 맞추지 않는다. `npx eslint --fix`가 정렬한다.
+- 컴포넌트 파일은 `PascalCase.tsx`, 그 밖의 파일은 `camelCase.ts`.
+- TypeScript는 `strict`와 `noUncheckedIndexedAccess`가 켜져 있다. 배열에서 꺼낸 값은 없을 수 있다고 보고 쓴다.
+
+## 3. 문구와 데이터
+
+- 화면에 보이는 글과 목록은 컴포넌트에 직접 쓰지 않고 `features/<기능>/lib/content.ts`(또는 그 기능의 데이터 파일)에 둔다. 학기마다 고치는 파일은 README의 표에 있다.
+- 확인된 사실만 적는다. 기록에 없는 숫자나 일정은 지어내지 않는다.
+- 개수는 내세우지 않는다. 꼭 보여야 하면 링크 옆에 "22+"처럼 작게 곁들이고, 사진 수·후기 수·인원 수는 적지 않는다.
+- 개인 연락처(전화번호, 개인 인스타그램)는 싣지 않는다. 연락처는 동아리 공식 계정만 쓴다(`common/lib/site.ts`의 `SITE`).
+- 사이트 이름·주소·공식 계정은 `SITE`와 `SITE_URL`에서 가져온다. 같은 주소를 여러 파일에 다시 적지 않는다.
+- 사이트가 받는 정보가 달라지면(방문 분석 도구, 지원서를 사이트에서 직접 받기 등) `features/legal/lib/content.ts`의 약관·처리방침을 먼저 고친다.
+
+## 4. 컴포넌트
+
+- 서버 컴포넌트가 기본이다. `'use client'`는 브라우저에서만 되는 일(캔버스, 스크롤·터치 입력, dialog, 폼 상태)이 있는 컴포넌트에만 붙인다.
+- 무거운 캔버스 코드는 `next/dynamic`으로 늦게 받는다(`DotFieldLazy`, `ClassEmblemLazy`). 글자가 먼저 보이고 그림이 뒤따른다.
+- 하위 페이지는 `PageFrame`(큰 제목 하나와 본문)으로 시작하고 `SiteFooter`로 끝낸다.
+- 페이지마다 `h1`은 하나다. 꾸밈으로 넣은 그림과 글자에는 `aria-hidden="true"`를 붙인다.
+- 같은 페이지 안의 자리로 옮길 때는 초점도 옮긴다(`common/lib/links.ts`의 `focusTarget`).
+
+## 5. 스타일
+
+- 색·글자 크기·간격·시간은 `common/styles/globals.css`의 `@theme` 토큰을 쓴다. 색은 `paper`(바탕), `ink`(글자), `dim`(옅은 글자), `rule`(가는 줄) 넷이다.
+- 넓은 화면은 `wide:`(900px 이상) 하나로 가른다. 좁은 화면을 먼저 쓰고 `wide:`로 덮는다.
+- 큰 글자의 크기는 `cqw`(본문 폭에 대한 비율)로 정한다. `vw`는 스크롤바 폭까지 세어서 쓰지 않는다.
+- 화면에 고정하는 층의 높이는 `h-screen-tall`을 쓴다. `100lvh`만 적으면 그 단위를 모르는 브라우저에서 높이가 0이 된다.
+- Tailwind 클래스 순서는 Prettier가 정렬한다.
+
+## 6. 움직임
+
+- 움직임 줄이기 설정(`prefers-reduced-motion`)을 따른다. 자바스크립트에서는 `common/lib/display.ts`의 `REDUCED_MOTION_QUERY`로 확인한다.
+- 페이지는 `PageTransition`으로 감싼다. 떠나는 화면이 별로 흩날리고 새 화면이 나타나는 전환은 `StarGather`가 맡는다.
+- 스크롤에 따라 글자가 찍히는 효과는 `print-wipe`·`print-fade`, 페이지가 열릴 때 한 번 찍히는 효과는 `print-wipe-load`·`print-fade-load` 클래스를 쓴다.
+- 캔버스를 그릴 때 화소 밀도는 `pixelRatio()`로 얻는다(최대 2배). 화면 밖이거나 다 그렸으면 `requestAnimationFrame`을 멈춘다.
+
+## 7. 점 그림
+
+- 메인의 점 캔버스는 `features/dot-field`에 있다. 형상의 좌표는 `lib/shapes.ts`, 판마다의 자리는 `lib/placement.ts`의 `PLACEMENTS`가 정한다.
+- 형상은 시드가 같으면 같은 결과가 나와야 한다. `Math.random()` 대신 `common/lib/random.ts`의 `mulberry(seed)`를 쓴다.
+- 좁은 화면에서 그림이 글자와 겹치면, 판 안에 `<div data-dot-room>`으로 그림 자리를 잡아 준다. 그림이 그 자리의 가운데에 놓이고 자리에 맞게 줄어든다.
+- 반 상세의 엠블럼과 404의 숫자는 2D 캔버스에 그리는 가만히 있는 그림이다(`ui/EmblemStill.tsx`).
+
+## 8. 새 페이지를 만들 때
+
+1. `views/<이름>View.tsx`에서 화면을 조립한다.
+2. `app/<주소>/page.tsx`에서 `PageTransition`으로 감싸 부르고, `pageMetadata({ title, description, path })`로 제목·설명·공유 정보를 정한다. `title`만 적으면 공유했을 때 설명이 홈의 것으로 나온다.
+3. `app/sitemap.ts`의 목록에 주소를 넣는다. 검색에 올리지 않을 페이지는 넣지 않고 `robots: { index: false }`를 준다.
+4. 메뉴에 넣으려면 `features/site-nav/lib/links.ts`의 `NAV_LINKS`에 더한다(푸터의 둘러보기도 같은 목록을 쓴다).
+5. `tests/`에 그 화면의 테스트를 더한다.
+
+## 9. 테스트
+
+- `tests/`는 `src/`의 구조를 따라간다. 테스트 이름은 한국어 문장으로, 무엇을 지키는지 쓴다.
+- 환경은 jsdom이다. CSS를 읽지 않고 캔버스도 없다. 그래서 `toBeVisible()`로는 숨김을 가릴 수 없다(`aria-hidden` 같은 속성으로 확인한다).
+- 계산은 `lib`의 순수 함수로 빼서 숫자로 확인하고, 화면은 Testing Library로 역할(role)과 이름으로 찾는다.
+- 시간이 걸리는 동작은 가짜 타이머(`vi.useFakeTimers`)로 돌린다.
+- 통과시키려고 테스트를 끄거나 느슨하게 고치지 않는다.
+
+## 10. 주석
+
+- 한국어로 쓴다. 코드가 무엇을 하는지보다 왜 그렇게 했는지를 적는다(겪은 문제, 버린 방법).
+- 숫자 상수에는 단위와 뜻을 적는다.
+
+## 11. 올리기 전에
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+CI가 같은 순서로 돈다. 화면을 바꿨으면 폰 폭(360~390px)과 넓은 화면에서 직접 열어 본다.
+
+- `main`에 바로 올리지 않는다. 브랜치를 만들어 PR로 올린다.
+- 커밋 메시지는 `feat: ...`, `fix: ...`, `ci: ...`처럼 종류를 앞에 붙인 한 줄 요약으로 시작한다.
+- 비밀 값(`.env*`)은 커밋하지 않는다.
