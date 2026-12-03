@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { useRef } from 'react';
 
 import type { NavLink } from '../lib/links';
@@ -11,7 +12,8 @@ const FIXED_BUTTON =
 
 /**
  * 모바일 메뉴. 네이티브 dialog라 Esc로 닫히고 포커스는 안에 갇힌다.
- * 열고 닫을 때 옅어지며 바뀐다. dialog는 닫히면 display: none이 되므로, display와 overlay까지 함께 전환해야(transition-discrete)
+ * 열고 닫을 때 옅어지며 바뀐다. 바탕이 뒤 페이지와 같은 색이라 옅어지는 것만으로는 폰에서 전환이 없어 보여서,
+ * 열 때 메뉴 글자가 한 줄씩 아래에서 떠오른다(globals.css의 .menu-item). dialog는 닫히면 display: none이 되므로, display와 overlay까지 함께 전환해야(transition-discrete)
  * 닫힐 때도 옅어지는 동안 화면에 남는다. 열릴 때의 출발값은 starting:으로 준다. 이 기능이 없는 브라우저에서는 전환 없이 바로 열린다.
  *
  * 높이는 주소창이 펼쳐졌을 때의 화면 높이(svh)라서 글자가 늘 보이는 곳에 놓인다. 대신 폰에서 주소창이 줄어들면 화면이 그보다 길어져
@@ -37,15 +39,15 @@ export function MenuDialog({ links }: { links: readonly NavLink[] }) {
         ref={dialogRef}
         aria-label="메뉴"
         tabIndex={-1}
-        className="fixed inset-0 m-0 h-svh max-h-none w-svw max-w-none bg-paper p-[5vw] text-ink opacity-0 shadow-[0_0_0_100vmax_var(--color-paper)] transition-[opacity,display,overlay] transition-discrete duration-200 ease-out outline-none open:flex open:flex-col open:opacity-100 motion-reduce:transition-none starting:open:opacity-0"
+        className="fixed inset-0 m-0 h-svh max-h-none w-svw max-w-none bg-paper p-[5vw] text-ink opacity-0 shadow-[0_0_0_100vmax_var(--color-paper)] transition-[opacity,display,overlay] transition-discrete duration-300 ease-out outline-none open:flex open:flex-col open:opacity-100 motion-reduce:transition-none starting:open:opacity-0"
       >
         <button type="button" onClick={close} className="-mx-3 -mt-3.5 -mb-3 self-end p-3 text-sm font-medium">
           닫기
         </button>
         <nav aria-label="전체 메뉴" className="my-auto">
           <ul className="flex flex-col gap-4">
-            {links.map((link) => (
-              <li key={link.href}>
+            {links.map((link, index) => (
+              <li key={link.href} className="menu-item" style={{ '--menu-index': index } as CSSProperties}>
                 <Link
                   href={link.href}
                   onClick={close}
