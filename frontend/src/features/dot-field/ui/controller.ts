@@ -24,7 +24,7 @@ import { createDotRenderer } from './renderer';
 const ROOM_SELECTOR = '[data-dot-room]';
 const LOG_PREFIX = '점 캔버스:';
 
-export interface DotFieldController {
+interface DotFieldController {
   /** rAF, 관찰자, 리스너, GL 자원을 모두 정리한다. 여러 번 불러도 된다. */
   stop: () => void;
 }
