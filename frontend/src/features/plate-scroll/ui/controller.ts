@@ -23,17 +23,21 @@ import {
   placeOf,
   plateTopOf,
   PULL_COMMIT_PX,
+  RELEASE_DURATION_MS,
   REST_MS,
   restingTop,
   RETURN_DURATION_MS,
   SETTLE_IDLE_MS,
   startsGesture,
+  swipeDirection,
   topOfPlace,
 } from '../lib/paging';
 import { savePlace, takeReturnPlace } from '../lib/returnPlace';
 
 /** 메뉴로 판을 건너뛰는 동안 html에 붙는 표시. 판과 점 캔버스가 이 동안 투명해진다(globals.css). */
 const JUMP_ATTRIBUTE = 'data-plate-jump';
+/** 손가락이 이보다 오래 멈췄다 떼면 튕긴 것으로 보지 않는다(ms). */
+const STALE_MS = 100;
 /** 스페이스로 눌러 쓰는 요소. 여기에 초점이 있으면 스페이스는 판을 넘기지 않는다. */
 const PRESSABLE = 'a, button, summary, input, select, textarea, [role="button"], [contenteditable]';
 /** 글자를 넣는 요소. 여기에 초점이 있으면 어떤 키도 판을 넘기지 않는다. */
@@ -69,19 +73,19 @@ interface Glide {
  * - 마우스 휠 한 칸: 바로 넘긴다.
  * - 트랙패드: 조금 밀어서는 움직이지 않고, 충분히 밀면 멈춘 자리에서 부드럽게 출발해 넘어간다.
  * - 넘어가는 중에 반대로 밀면 되돌아가고, 거의 다 넘어간 뒤 다시 밀면 이어서 한 판 더 간다.
- * - 터치: 이 코드가 옮기지 않는다. 브라우저의 스크롤과 CSS scroll-snap이 한 장씩 맞춘다(아래에 까닭이 있다).
+ * - 터치: 끄는 동안은 브라우저가 옮기고, 손을 뗀 뒤 한 판을 이 코드가 천천히 넘긴다(아래에 까닭이 있다).
  * - 스페이스, PageDown/PageUp, 화살표: 한 판.
  * - 같은 페이지의 앵커 링크(메뉴): 옆 판이면 넘길 때처럼 흘러가고, 판을 건너뛰면 가는 쪽으로 미끄러지며 흐려졌다가 도착할 자리로 들어오며 드러난다.
  * - 그 밖의 스크롤(초점 이동, 페이지에서 찾기, 화면 크기 변경)이 판 사이에 멈추면 가까운 판으로 데려간다. 스크롤바는 감춰 둔다(PlateScroller).
  * 화면보다 긴 판 안에서는 남은 내용만큼 먼저 움직이고, 넘어갈 판이 없는 끝에서는 입력을 삼킨다(상자 밖으로 넘기면 문서가 끌린다).
  *
- * 터치를 브라우저에 맡기는 까닭: 스크립트가 화면을 고쳐 그리는 횟수는 초당 60번으로 묶여 있다(아이폰 Safari에서 잰 값. 화면은 120Hz다).
- * 손가락을 따라가는 것과 뗀 뒤 미끄러지는 것을 이 코드가 하면 브라우저의 스크롤보다 끊겨 보인다. 전에는 직접 옮겼다.
- * 그때 CSS scroll-snap에 맡기지 못한 까닭은 한 번 밀면 여러 판을 지나가고 끝 판에서 스크롤이 문서로 넘어가서였는데,
- * 판마다 scroll-snap-stop: always를 주고 상자에 overscroll-behavior를 주어 CSS로 막았다(PlateScroller, 각 판의 snap-always).
+ * 끄는 동안을 브라우저에 맡기는 까닭: 스크립트가 화면을 고쳐 그리는 횟수는 초당 60번으로 묶여 있다(아이폰 Safari에서 잰 값. 화면은 120Hz다).
+ * 손가락을 따라가는 것을 이 코드가 하면 끊겨 보였다. 뗀 뒤 넘어가는 것까지 브라우저(관성과 CSS scroll-snap)에 맡기면 부드럽지만 판이
+ * 빠르게 툭 맞춰져 촐싹거렸다. 그래서 뗀 뒤에는 관성을 끊고 이 코드가 천천히 넘긴다. 천천히 움직이는 것은 60번이어도 끊겨 보이지 않는다.
+ * 끝 판에서 더 미는 스크롤이 문서로 넘어가는 것은 상자의 overscroll-behavior가 막는다(PlateScroller).
  *
- * CSS scroll-snap은 손가락이 닿을 때 켜고, 이 코드가 직접 옮길 때(휠, 키보드, 메뉴) 끈다. 켠 채로 scrollTop을 고치면
- * 브라우저가 제 기준으로 다시 맞추면서 방금 떠나온 판으로 되돌린다. 위치를 정하는 것이 둘이면 서로 싸운다.
+ * 켜져 있는 동안에는 CSS scroll-snap을 꺼 둔다. 켠 채로 scrollTop을 고치면 브라우저가 제 기준으로 다시 맞추면서
+ * 방금 떠나온 판으로 되돌린다. 위치를 정하는 것이 둘이면 서로 싸운다. CSS scroll-snap은 이 코드가 켜지기 전(자바스크립트를 받는 동안)에만 쓰인다.
  * 움직임 줄이기 설정에서도 한 장씩 넘긴다. 미끄러지는 움직임만 빼고 그 자리에 바로 놓는다. 돌려주는 함수는 정리용이다.
  */
 export function startPlateScroll(scroller: HTMLElement): () => void {
@@ -96,8 +100,18 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   let restTimer = 0;
   let settleTimer = 0;
   let jumpTimer = 0;
-  /** 손가락이 닿아 있는 동안. 이때는 브라우저가 스크롤하므로 자리를 정리하지 않는다. */
-  let touching = false;
+  /**
+   * 손가락이 닿아 있는 동안의 기록. 이때는 브라우저가 스크롤하므로 자리를 정리하지 않는다.
+   * base는 다음 판을 고르는 기준(넘어가던 도중이면 가던 판), goal은 넘어가던 판(없으면 null), start는 닿은 자리다.
+   */
+  let touch: {
+    base: number;
+    goal: number | null;
+    start: number;
+    lastTop: number;
+    lastTime: number;
+    velocity: number;
+  } | null = null;
   /** 판을 건너뛰는 중이면 도착할 자리 */
   let jumpGoal: number | null = null;
   /** 방금 초점을 받은 판 안의 요소. 그 초점 때문에 브라우저가 스크롤한 자리를 정리할 때만 본다. */
@@ -147,7 +161,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
       return;
     }
     lastSize = size;
-    if (!place || glide || touching || jumpTimer) {
+    if (!place || glide || touch || jumpTimer) {
       scheduleSettle();
       return;
     }
@@ -341,32 +355,65 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   }
 
   /**
-   * 손가락이 닿으면 스크롤을 브라우저에 넘긴다. 직접 옮기던 것은 가던 자리에 바로 놓고 CSS scroll-snap을 다시 켠다.
-   * 판 위에 놓인 채로 켜므로 브라우저가 다시 맞추며 움직이는 일이 없다.
+   * 손가락이 닿으면 끄는 동안은 브라우저가 상자를 옮긴다(스크롤과 같은 박자로 그린다). 미끄러지던 것은 그 자리에 멈춘다.
+   * 판이 넘어가는 도중이었으면 가던 판을 기준으로 삼는다. 지나가는 자리에서 다시 고르면 판 사이에 서거나 두 판을 건너뛴다.
    */
   function onTouchStart(event: TouchEvent): void {
     if (within(event.target, 'dialog')) {
       return;
     }
-    touching = true;
-    const goal = jumpGoal ?? glide?.goal ?? null;
+    const goal = jumpGoal ?? (glide?.kind === 'page' ? glide.goal : null);
     cancelJump();
     stopGlide();
     window.clearTimeout(restTimer);
     window.clearTimeout(settleTimer);
     gesture = null;
-    if (goal !== null) {
-      scrollTo(goal);
-      remember();
-    }
-    releaseSnap();
+    touch = {
+      base: goal ?? scrollTop(),
+      goal,
+      start: scrollTop(),
+      lastTop: scrollTop(),
+      lastTime: performance.now(),
+      velocity: 0,
+    };
   }
 
-  /** 손가락을 다 떼면, 브라우저의 스크롤이 멈춘 뒤에 자리를 살핀다. */
+  /** 끄는 동안 상자가 움직인 빠르기를 잰다(px/ms, 아래로 스크롤하는 쪽이 +). */
+  function trackTouch(): void {
+    if (!touch) {
+      return;
+    }
+    const now = performance.now();
+    const elapsed = now - touch.lastTime;
+    if (elapsed > 0) {
+      touch.velocity = 0.6 * ((scrollTop() - touch.lastTop) / elapsed) + 0.4 * touch.velocity;
+    }
+    touch.lastTop = scrollTop();
+    touch.lastTime = now;
+  }
+
+  /**
+   * 손가락을 다 떼면 브라우저의 관성을 끊고, 끈 쪽으로 한 판을 이 코드가 천천히 넘긴다. 톡 친 정도면 제자리로 간다.
+   * 관성과 CSS scroll-snap에 맡기면 판이 빠르게 툭 맞춰져서 촐싹거렸다.
+   */
   const onTouchEnd = (event: TouchEvent) => {
-    if (event.touches.length === 0) {
-      touching = false;
-      scheduleSettle();
+    if (event.touches.length > 0 || !touch) {
+      return;
+    }
+    const current = touch;
+    touch = null;
+    const stale = performance.now() - current.lastTime > STALE_MS;
+    const direction = swipeDirection(scrollTop() - current.start, stale ? 0 : current.velocity);
+    // 관성을 끊는다. overflow를 잠깐 막으면 브라우저가 미끄러지던 스크롤을 멈춘다.
+    scroller.style.setProperty('overflow-y', 'hidden');
+    window.requestAnimationFrame(() => scroller.style.removeProperty('overflow-y'));
+    const plates = readPlates();
+    const next = direction === 0 ? null : pageTarget(plates, current.base, viewHeight(), direction);
+    const target = next ?? current.goal ?? restingTop(plates, scrollTop(), viewHeight());
+    if (Math.abs(target - scrollTop()) > EPSILON) {
+      glideTo(target, RELEASE_DURATION_MS, easeOut, next === null ? 'settle' : 'page');
+    } else {
+      remember();
     }
   };
 
@@ -483,7 +530,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   function settleIdle(): void {
     settleTimer = 0;
-    if (glide || touching || jumpTimer) {
+    if (glide || touch || jumpTimer) {
       return;
     }
     const plates = readPlates();
@@ -503,6 +550,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   const onScroll = () => {
     syncOverscroll();
+    trackTouch();
     if (!glide) {
       scheduleSettle();
     }
@@ -550,6 +598,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   remember();
   lastSize = `${scroller.clientWidth}x${viewHeight()}`;
   syncOverscroll();
+  holdSnap();
   // 주소의 자리(#apply)로 열렸으면 판 사이에서 시작했을 수 있다.
   scheduleSettle();
 
