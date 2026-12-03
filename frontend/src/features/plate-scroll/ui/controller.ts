@@ -38,6 +38,8 @@ import { savePlace, takeReturnPlace } from '../lib/returnPlace';
 const JUMP_ATTRIBUTE = 'data-plate-jump';
 /** 손가락이 이보다 오래 멈췄다 떼면 튕긴 것으로 보지 않는다(ms). */
 const STALE_MS = 100;
+/** 세로 터치를 막아 둔 동안, 손가락이 이만큼(px) 움직인 뒤에 가로인지 세로인지 정한다. */
+const DECIDE_PX = 6;
 /** 스페이스로 눌러 쓰는 요소. 여기에 초점이 있으면 스페이스는 판을 넘기지 않는다. */
 const PRESSABLE = 'a, button, summary, input, select, textarea, [role="button"], [contenteditable]';
 /** 글자를 넣는 요소. 여기에 초점이 있으면 어떤 키도 판을 넘기지 않는다. */
@@ -121,6 +123,9 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   const scrollTop = (): number => scroller.scrollTop;
   const scrollTo = (top: number): void => {
     scroller.scrollTop = top;
+    if (snapHeld) {
+      syncTouchLock();
+    }
   };
   const viewHeight = (): number => scroller.clientHeight;
   /** 요소의 윗변이 상자의 내용 안에서 놓인 자리(px). scrollTop과 같은 기준이다. */
@@ -159,8 +164,40 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     }
   }
 
-  const holdSnap = () => scroller.style.setProperty('scroll-snap-type', 'none');
-  const releaseSnap = () => scroller.style.removeProperty('scroll-snap-type');
+  /** CSS scroll-snap을 꺼 두고 이 코드가 판을 맞추는 중(움직임 줄이기 설정이 아닐 때) */
+  let snapHeld = false;
+  /** 브라우저가 세로 터치를 스크롤로 쓰지 못하게 막아 둔 상태 */
+  let touchLocked = false;
+
+  /**
+   * 맨 위 판을 벗어나 있는 동안에는 브라우저가 세로 터치로 상자를 끌지 못하게 한다(touch-action). 상자를 옮기는 것은 이 코드뿐이다.
+   * 막지 않으면 첫 움직임이 조금 옆으로 치우친 터치나 취소할 수 없는 터치가 브라우저 스크롤로 넘어간다. 끝 판에서는 그 스크롤이
+   * 상자 밖의 문서로 넘어가서, 문서가 끌리고 그 뒤로는 판이 한 장씩 걸리지 않았다(아이폰).
+   * 맨 위에서는 풀어 둔다: 아래로 당겨 새로고침하는 것은 브라우저의 일이다. 가로로 넘기는 줄(기록)과 두 손가락 확대는 늘 된다.
+   */
+  function syncTouchLock(): void {
+    const lock = snapHeld && scrollTop() > EPSILON;
+    if (lock === touchLocked) {
+      return;
+    }
+    touchLocked = lock;
+    if (lock) {
+      scroller.style.setProperty('touch-action', 'pan-x pinch-zoom');
+    } else {
+      scroller.style.removeProperty('touch-action');
+    }
+  }
+
+  const holdSnap = () => {
+    snapHeld = true;
+    scroller.style.setProperty('scroll-snap-type', 'none');
+    syncTouchLock();
+  };
+  const releaseSnap = () => {
+    snapHeld = false;
+    scroller.style.removeProperty('scroll-snap-type');
+    syncTouchLock();
+  };
 
   /** 이벤트를 삼킨다. 브라우저가 취소를 받아 주지 않는 이벤트는 그대로 둔다. */
   function swallow(event: Event): void {
@@ -343,24 +380,32 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
       return;
     }
     if (drag.mode === 'pending') {
-      const vertical = Math.abs(dy) > Math.abs(drag.startX - touch.clientX);
+      const dx = drag.startX - touch.clientX;
+      // 세로 터치를 막아 둔 동안에는 방향을 서둘러 정하지 않는다. 손가락이 닿으며 생긴 작은 떨림이 옆으로 치우치면
+      // 가로 끌기로 잘못 읽어 한 번 민 것을 버리게 된다. 막아 두지 않은 맨 위 판에서는 첫 움직임에 정해야 한다:
+      // 늦으면 브라우저가 먼저 스크롤을 시작한다.
+      if (touchLocked && Math.max(Math.abs(dx), Math.abs(dy)) < DECIDE_PX) {
+        return;
+      }
+      const vertical = Math.abs(dy) > Math.abs(dx);
       const target = vertical ? pageTarget(readPlates(), drag.startScroll, viewHeight(), dy > 0 ? 1 : -1) : null;
-      if (vertical && target === null && dy > 0 && event.cancelable) {
+      if (vertical && target === null && dy > 0) {
         // 마지막 판에서 더 내리려는 것이다. 브라우저에 넘기면 문서가 끌려 올라가며 주소창과 앱의 위아래 띠가 움직이고,
         // 화면 높이가 바뀌어 그 뒤로 판이 맞지 않는다. 받지 않고 버린다.
         drag.mode = 'ignored';
-        event.preventDefault();
+        swallow(event);
         return;
       }
       // 가로로 끄는 것(기록 줄)과 첫 판에서 아래로 당기는 것(당겨서 새로고침)은 브라우저에 맡긴다.
-      if (target === null || !event.cancelable) {
+      // 취소할 수 없는 터치도 맡기지만, 세로 터치를 막아 둔 동안에는 브라우저가 끌지 못하므로 직접 옮긴다.
+      if (target === null || (!event.cancelable && !touchLocked)) {
         drag.mode = 'native';
         return;
       }
       drag.mode = 'ours';
       stopGlide();
     }
-    event.preventDefault();
+    swallow(event);
     track(touch.clientY, event.timeStamp);
     // 끄는 동안에는 손가락을 그대로 따라간다.
     scrollTo(drag.startScroll + dy);
@@ -542,6 +587,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   }
 
   const onScroll = () => {
+    syncTouchLock();
     if (!glide && !motionQuery.matches) {
       scheduleSettle();
     }
