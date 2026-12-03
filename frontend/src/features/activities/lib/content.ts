@@ -49,7 +49,7 @@ export const ACTIVITIES: readonly Activity[] = [
     label: '선후배 멘토링',
     titleParts: ['아롬', '다롬'],
     description:
-      '후배(아롬)와 선배(다롬)가 짝을 이루어 학기 내내 소통합니다. 전공 공부부터 진로 고민까지, 편하게 물어보고 함께 답을 찾아가는 시간이에요.',
+      '선배(아롬이)와 후배(다롬이)가 짝을 이루어 학기 내내 소통합니다. 전공 공부부터 진로 고민까지, 편하게 물어보고 함께 답을 찾아가는 시간이에요.',
     more: { label: '지난 활동 보기', href: ALL_ACTIVITIES },
   },
   {

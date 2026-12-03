@@ -357,7 +357,7 @@ GitHub 저장소 페이지에 뜨는 "Compare & pull request" 버튼으로 PR을
 지금 사이트의 글은 모두 파일에 있다. 운영진이 화면에서 입력하고 저장하는 기능(콘솔과 노션에서 하던 일)을 옮겨 오려면 서버가 필요하다. 큰 흐름은 이렇다.
 
 1. **백엔드에 API를 만든다.** `backend/routes/`에 파일을 더하고 `backend/main.py`에 `app.include_router(..., prefix="/api")`로 잇는다. 로그인이 필요한 API는 `request.session.get("manager_info")`가 비어 있으면 거절한다(`backend/routes/alom_login.py`가 세션을 만드는 곳이다).
-2. **프런트에서 부른다.** 브라우저에서 `/api/...`로 보낸 요청은 `next.config.ts`가 백엔드로 넘긴다. 부르는 함수는 `src/common/lib/api.ts`에 있다(지금은 `apiPost` 하나. 조회가 필요하면 같은 모양으로 `apiGet`을 더한다). 사용 예는 `src/features/login/lib/login.ts`와 `ui/LoginForm.tsx`다.
+2. **프론트에서 부른다.** 브라우저에서 `/api/...`로 보낸 요청은 `next.config.ts`가 백엔드로 넘긴다. 부르는 함수는 `src/common/lib/api.ts`에 있다(지금은 `apiPost` 하나. 조회가 필요하면 같은 모양으로 `apiGet`을 더한다). 사용 예는 `src/features/login/lib/login.ts`와 `ui/LoginForm.tsx`다.
 3. **입력을 받는 화면 조각에는 `'use client'`를 붙인다.** 폼의 상태와 버튼 누르기는 브라우저에서 돌아야 한다. `LoginForm.tsx`가 가장 작은 예다.
 4. **운영진만 쓰는 화면은 검색에 올리지 않는다.** `src/app/login/page.tsx`처럼 `robots: { index: false }`를 주고 `sitemap.ts`에 넣지 않는다.
 5. **개인정보를 받기 시작하면** 코드보다 먼저 `src/features/legal/lib/content.ts`의 개인정보 처리방침(수집 항목, 보유 기간)을 고친다.

@@ -5,7 +5,7 @@
 | 문서 | 누가, 언제 읽나 | 내용 |
 | --- | --- | --- |
 | [저장소 README](../README.md) | 누구나 처음에 | 저장소의 구성, 지금 상태, 실행 방법, 앞으로의 계획, 브랜치와 커밋 규칙 |
-| [frontend/README.md](../frontend/README.md) | 프런트를 고치기 전에 | 실행 방법, 페이지와 폴더 지도, 학기마다 고치는 파일 |
+| [frontend/README.md](../frontend/README.md) | 프론트를 고치기 전에 | 실행 방법, 페이지와 폴더 지도, 학기마다 고치는 파일 |
 | [guide.md](./guide.md) | 코딩이 처음일 때 | 준비물부터 PR까지 따라 하는 단계별 안내: 글 고치기, 반 더하기, 새 페이지 만들기, 자주 만나는 오류 |
 | [conventions.md](./conventions.md) | 코드를 고치기 전에 | 무엇을 어디에 두는지: 폴더와 층, 문구, 스타일, 새 페이지, 테스트, 올리기 전 검사 |
 | [code-style.md](./code-style.md) | 코드를 쓰면서 | 코드를 어떤 모양으로 쓰는지: 이름, TypeScript, 컴포넌트, Tailwind, 주석, 커밋 메시지 |

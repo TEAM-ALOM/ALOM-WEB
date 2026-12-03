@@ -72,7 +72,7 @@ describe('ClassView', () => {
 
     const pager = screen.getByRole('navigation', { name: '다른 반' });
     expect(within(pager).getByRole('link', { name: /이전 반\s*Java/ })).toHaveAttribute('href', '/curriculum/java');
-    expect(within(pager).getByRole('link', { name: /다음 반\s*프런트 기초/ })).toHaveAttribute(
+    expect(within(pager).getByRole('link', { name: /다음 반\s*프론트 기초/ })).toHaveAttribute(
       'href',
       '/curriculum/frontend-basics',
     );
