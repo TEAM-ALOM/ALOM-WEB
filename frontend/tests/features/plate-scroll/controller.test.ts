@@ -268,6 +268,27 @@ describe('startPlateScroll', () => {
     expect(scrollY).toBe(VIEW + 100);
   });
 
+  it('크기는 그대로인데 크기 감시가 늦게 처음 불려도, 그 사이 다른 곳으로 옮겨 간 자리를 되돌리지 않는다(다른 페이지에서 메뉴의 지원)', () => {
+    let resized: () => void = () => undefined;
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      value: class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    });
+    mount();
+    // 라우터가 주소의 #apply로 상자를 옮겼다. 스크롤 이벤트는 아직 오지 않았다.
+    scrollY = VIEW * 4;
+    // WebKit은 크기 감시의 첫 호출을 그 뒤에 보낸다.
+    resized();
+
+    expect(scrollY).toBe(VIEW * 4);
+  });
+
   it('PageDown·화살표·스페이스로 한 판씩 넘긴다', () => {
     mount();
 

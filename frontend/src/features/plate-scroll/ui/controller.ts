@@ -120,6 +120,8 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   let focused: HTMLElement | null = null;
   /** 마지막으로 멈춘 자리. 화면 크기가 바뀌면 여기로 다시 맞추고, 홈을 떠났다 돌아오면 여기서 다시 연다. */
   let place: Place | null = null;
+  /** 마지막으로 맞춘 상자 크기(폭x높이). 크기 감시가 불려도 이것과 같으면 다시 맞추지 않는다. */
+  let lastSize = '';
 
   // 스크롤하는 것은 문서가 아니라 판을 담은 상자다(common/lib/scroller.ts에 까닭이 있다).
   const scrollTop = (): number => scroller.scrollTop;
@@ -156,6 +158,14 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
    * 미끄러져 돌아가는 것을 보이지 않고 보던 판에 바로 다시 맞춘다. 움직이는 중이면 끝난 뒤 scheduleSettle이 정리한다.
    */
   function reanchor(): void {
+    // 크기 감시는 시작할 때 크기가 그대로여도 한 번 불린다. WebKit은 그 첫 호출을 라우터가 주소의 자리(#apply)로 상자를
+    // 옮긴 뒤에 보내서, 그대로 맞추면 시작할 때 적어 둔 맨 위 판으로 되돌렸다(다른 페이지에서 메뉴의 지원을 누르면 홈 맨 위).
+    // 크기가 실제로 바뀌었을 때만 맞춘다. 크기가 그대로면 옮겨 간 자리는 스크롤 이벤트 쪽(scheduleSettle)이 정리한다.
+    const size = `${scroller.clientWidth}x${viewHeight()}`;
+    if (size === lastSize) {
+      return;
+    }
+    lastSize = size;
     if (!place || glide || drag || jumpTimer) {
       scheduleSettle();
       return;
@@ -650,6 +660,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     scrollTo(returnTop);
   }
   remember();
+  lastSize = `${scroller.clientWidth}x${viewHeight()}`;
   holdSnap();
   // 주소의 자리(#apply)로 열렸으면 판 사이에서 시작했을 수 있다.
   scheduleSettle();
