@@ -99,7 +99,9 @@ interface Glide {
  *
  * 켜져 있는 동안에는 CSS scroll-snap을 꺼 둔다. 넘길 때마다 껐다 켜면, 다시 켜는 순간 브라우저가
  * 제 기준으로 다시 맞추면서 방금 떠나온 판으로 되돌리는 일이 있었다. 위치를 정하는 것이 둘이면 서로 싸운다.
- * 움직임 줄이기 설정이면 아무것도 하지 않고 CSS scroll-snap에 맡긴다. 돌려주는 함수는 정리용이다.
+ * 움직임 줄이기 설정에서도 한 장씩 넘긴다. 미끄러지는 움직임만 빼고 그 자리에 바로 놓는다.
+ * CSS scroll-snap에 맡기던 적이 있는데, 폰에서는 판 사이에서 자유롭게 스크롤되고 끝 판에서 스크롤이 문서로 넘어갔다.
+ * CSS scroll-snap은 이 코드가 켜지기 전(페이지가 막 떴을 때)에만 쓰인다. 돌려주는 함수는 정리용이다.
  */
 export function startPlateScroll(scroller: HTMLElement): () => void {
   const root = document.documentElement;
@@ -154,7 +156,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
    * 미끄러져 돌아가는 것을 보이지 않고 보던 판에 바로 다시 맞춘다. 움직이는 중이면 끝난 뒤 scheduleSettle이 정리한다.
    */
   function reanchor(): void {
-    if (motionQuery.matches || !place || glide || drag || jumpTimer) {
+    if (!place || glide || drag || jumpTimer) {
       scheduleSettle();
       return;
     }
@@ -164,7 +166,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     }
   }
 
-  /** CSS scroll-snap을 꺼 두고 이 코드가 판을 맞추는 중(움직임 줄이기 설정이 아닐 때) */
+  /** CSS scroll-snap을 꺼 두고 이 코드가 판을 맞추는 중(켜져 있는 동안) */
   let snapHeld = false;
   /** 브라우저가 세로 터치를 스크롤로 쓰지 못하게 막아 둔 상태 */
   let touchLocked = false;
@@ -216,15 +218,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     stopGlide();
     window.clearTimeout(settleTimer);
     focused = null;
-    const current: Glide = { kind, from: scrollTop(), goal: target, startedAt: performance.now(), duration };
-    glide = current;
-    const step = (now: number) => {
-      const progress = glideProgress(current.startedAt, now, duration);
-      scrollTo(current.from + (target - current.from) * ease(progress));
-      if (progress < 1) {
-        raf = requestAnimationFrame(step);
-        return;
-      }
+    const arrive = () => {
       raf = 0;
       glide = null;
       remember();
@@ -235,6 +229,23 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
         window.clearTimeout(restTimer);
         restTimer = window.setTimeout(endGesture, REST_MS);
       }
+    };
+    if (motionQuery.matches) {
+      // 움직임 줄이기: 미끄러지지 않고 그 자리에 바로 놓는다. 한 장씩 넘어가는 것은 그대로다.
+      scrollTo(target);
+      arrive();
+      return;
+    }
+    const current: Glide = { kind, from: scrollTop(), goal: target, startedAt: performance.now(), duration };
+    glide = current;
+    const step = (now: number) => {
+      const progress = glideProgress(current.startedAt, now, duration);
+      scrollTo(current.from + (target - current.from) * ease(progress));
+      if (progress < 1) {
+        raf = requestAnimationFrame(step);
+        return;
+      }
+      arrive();
     };
     raf = requestAnimationFrame(step);
   }
@@ -257,7 +268,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
       return;
     }
     // 확대(ctrl)와 메뉴 안에서는 그대로 둔다.
-    if (motionQuery.matches || event.ctrlKey || within(event.target, 'dialog')) {
+    if (event.ctrlKey || within(event.target, 'dialog')) {
       return;
     }
     const unit = wheelUnit(event);
@@ -340,7 +351,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   function onTouchStart(event: TouchEvent): void {
     const touch = event.touches[0];
-    if (motionQuery.matches || event.touches.length !== 1 || !touch || within(event.target, 'dialog')) {
+    if (event.touches.length !== 1 || !touch || within(event.target, 'dialog')) {
       drag = null;
       return;
     }
@@ -463,7 +474,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   const onTouchCancel = () => settle(0);
 
   function onKeyDown(event: KeyboardEvent): void {
-    if (motionQuery.matches || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
     const direction = keyDirection(event.key, event.shiftKey);
@@ -511,6 +522,11 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     window.clearTimeout(settleTimer);
     window.clearTimeout(jumpTimer);
     gesture = null;
+    if (motionQuery.matches) {
+      // 움직임 줄이기: 흐려졌다 드러나는 것 없이 바로 놓는다.
+      glideTo(target, 0, easeOut, 'page');
+      return;
+    }
     const travel = (target > scrollTop() ? 1 : -1) * viewHeight() * JUMP_TRAVEL;
     root.setAttribute(JUMP_ATTRIBUTE, '');
     glideTo(scrollTop() + travel, JUMP_FADE_MS, easeIn, 'page');
@@ -527,7 +543,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
    * 캡처 단계에서 받는다: next/link가 먼저 처리하면 라우터가 스크롤해 버린다(취소된 누름은 next/link가 넘긴다).
    */
   function onClick(event: MouseEvent): void {
-    const link = motionQuery.matches || event.defaultPrevented ? null : plainLinkOf(event);
+    const link = event.defaultPrevented ? null : plainLinkOf(event);
     const url = link ? new URL(link.href) : null;
     if (!url || !isSamePage(url, window.location)) {
       return;
@@ -568,7 +584,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   function settleIdle(): void {
     settleTimer = 0;
-    if (motionQuery.matches || glide || drag || jumpTimer) {
+    if (glide || drag || jumpTimer) {
       return;
     }
     const plates = readPlates();
@@ -588,7 +604,7 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   const onScroll = () => {
     syncTouchLock();
-    if (!glide && !motionQuery.matches) {
+    if (!glide) {
       scheduleSettle();
     }
   };
@@ -599,19 +615,19 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
       target instanceof HTMLElement && !within(target, 'dialog') && within(target, PLATE_SELECTOR) ? target : null;
   };
 
-  /** 움직임 줄이기를 켜면 손을 떼고 CSS scroll-snap에 맡긴다. 끄면 다시 맡는다. */
+  /** 움직임 줄이기를 켜면 미끄러지던 것을 멈추고 가던 자리에 바로 놓는다. 그 뒤로는 glideTo가 바로 놓는다. */
   const onMotionChange = () => {
-    if (motionQuery.matches) {
-      window.clearTimeout(restTimer);
-      window.clearTimeout(settleTimer);
-      cancelJump();
-      stopGlide();
-      gesture = null;
-      releaseSnap();
-    } else {
-      holdSnap();
-      scheduleSettle();
+    if (!motionQuery.matches) {
+      return;
     }
+    cancelJump();
+    const goal = glide?.goal;
+    stopGlide();
+    if (goal !== undefined) {
+      scrollTo(goal);
+      remember();
+    }
+    scheduleSettle();
   };
 
   window.addEventListener('wheel', onWheel, { passive: false });
@@ -634,11 +650,9 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     scrollTo(returnTop);
   }
   remember();
-  if (!motionQuery.matches) {
-    holdSnap();
-    // 주소의 자리(#apply)로 열렸으면 판 사이에서 시작했을 수 있다.
-    scheduleSettle();
-  }
+  holdSnap();
+  // 주소의 자리(#apply)로 열렸으면 판 사이에서 시작했을 수 있다.
+  scheduleSettle();
 
   return () => {
     window.clearTimeout(restTimer);
