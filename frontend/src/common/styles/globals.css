@@ -62,6 +62,33 @@
   }
 }
 
+/*
+ * 낮은 폰 화면: 브라우저의 주소창과 아래 띠가 보일 때의 폰(높이 660~740px쯤)이 여기에 든다.
+ * 내용이 많은 판(커리큘럼, 후기, 푸터)이 화면 하나에 들어가도록 간격을 조금 줄일 때 쓴다(short:py-1.5).
+ * 판이 화면보다 길면 한 번 넘길 때 판이 다 넘어가지 않고 남은 만큼만 움직여서, 넘기는 느낌이 어긋난다.
+ */
+@custom-variant short (@media (max-height: 780px) and (max-width: 899.98px));
+
+/*
+ * 지금 보이는 화면의 높이. 홈에서 판을 담은 상자와 판 하나하나가 쓴다(둘이 같아야 판 하나가 화면 하나다).
+ * dvh를 모르는 브라우저에서는 vh를 쓴다.
+ */
+@utility h-screen-now {
+  height: 100vh;
+
+  @supports (height: 100dvh) {
+    height: 100dvh;
+  }
+}
+
+@utility min-h-screen-now {
+  min-height: 100vh;
+
+  @supports (height: 100dvh) {
+    min-height: 100dvh;
+  }
+}
+
 @layer base {
   html {
     /* 스크롤바 자리를 늘 잡아 둔다. dialog가 열려 스크롤을 잠글 때 화면 폭이 바뀌어 글자가 움직이지 않는다. */
@@ -69,15 +96,23 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     color-scheme: dark;
-    /* 판마다 걸린다. 화면보다 긴 판 안에서는 자유롭게 스크롤된다. */
-    scroll-snap-type: y mandatory;
+  }
+
+  /*
+   * 홈에서는 문서가 스크롤하지 않고 판을 담은 상자(PlateScroller)가 스크롤한다. 그 상자는 스크롤바를 감춘다.
+   * 문서의 스크롤바 자리(위의 scrollbar-gutter)는 홈에서도 그대로 둔다: 하위 페이지와 폭이 같아야 오른쪽 위 메뉴가 옆으로 밀리지 않는다.
+   * 문서가 스크롤되면 폰 브라우저와 앱 안 브라우저가 주소창과 위아래 띠를 접었다 펴서 화면 높이가 바뀌고, 내용이 상태바 밑으로 비친다.
+   */
+  html:has([data-plate-scroller]) {
+    overflow: hidden;
   }
 
   /*
    * 메뉴나 사진 보기(dialog)가 열려 있는 동안에는 뒤의 페이지를 스크롤하지 않는다.
    * 모달 dialog는 입력만 막고 스크롤은 막지 않아서, 사진을 넘기다 닫으면 읽던 자리를 잃었다.
    */
-  html:has(dialog[open]) {
+  html:has(dialog[open]),
+  html:has(dialog[open]) [data-plate-scroller] {
     overflow: hidden;
   }
 
@@ -320,17 +355,29 @@ html[data-page-leave] :is(main > *, canvas[data-dot-field], [data-plate-label-ba
 
 /*
  * 목록의 이름(반, 기록)이 상세 페이지 제목으로 이어지는 전환(React ViewTransition의 share="class-title").
- * 두 글자는 크기와 서체가 달라서, 상자에 맞춰 늘이면 가로로 눌린다. 높이에 맞추고 왼쪽 위에 붙인다.
+ * 두 글자는 크기와 서체가 달라서, 상자에 맞춰 늘이면 가로로 눌린다. 비율을 지킨 채 상자 안에 들어가게 하고 왼쪽 위에 붙인다.
+ * 높이에만 맞추던 적이 있는데, 좁은 화면에서 한 줄이던 이름이 두 줄 제목으로 이어질 때 옛 글자가 두 줄 높이만큼 커져 화면 밖으로 나갔다.
  */
 ::view-transition-group(.class-title) {
   animation-duration: 520ms;
   animation-timing-function: cubic-bezier(0.3, 0.7, 0.1, 1);
 }
 
-::view-transition-old(.class-title),
 ::view-transition-new(.class-title) {
-  width: auto;
+  width: 100%;
   height: 100%;
+  object-fit: contain;
+  object-position: left top;
+  animation: none;
+}
+
+/*
+ * 옛 글자는 보이지 않고 새 글자만 처음부터 끝까지 보인다. 둘을 녹여 넘기면 서체와 굵기가 달라 글자 폭이 어긋나서,
+ * 옮겨 가는 동안 글자가 둘로 겹쳐 보였다(옛 글자가 남은 것처럼 보인다). 두 상자가 글자만 감싸므로(w-fit) 새 글자는
+ * 옛 글자가 있던 자리와 크기에서 출발한다.
+ */
+::view-transition-old(.class-title) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

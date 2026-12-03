@@ -12,10 +12,12 @@ import {
   isSurge,
   keyDirection,
   pageTarget,
+  placeOf,
   plateTopOf,
   restingTop,
   startsGesture,
   swipeDirection,
+  topOfPlace,
 } from '@/features/plate-scroll/lib/paging';
 
 const VIEW = 900;
@@ -42,11 +44,45 @@ describe('pageTarget', () => {
     expect(pageTarget(PLATES, 300, VIEW, -1)).toBe(0);
   });
 
-  it('화면보다 긴 판은 내용이 남아 있는 동안 브라우저 스크롤에 맡긴다', () => {
-    expect(pageTarget(PLATES, 1800, VIEW, 1)).toBeNull();
-    expect(pageTarget(PLATES, 2100, VIEW, 1)).toBeNull();
-    expect(pageTarget(PLATES, 2100, VIEW, -1)).toBeNull();
+  it('화면보다 긴 판 안에서는 남은 내용을 먼저 보이고, 끝이 보인 뒤에 다음 판으로 간다', () => {
+    // 긴 판(1800~3300)의 끝이 보이는 자리는 2400이다. 남은 것이 한 화면 안이면 거기까지 간다.
+    expect(pageTarget(PLATES, 1800, VIEW, 1)).toBe(2400);
+    expect(pageTarget(PLATES, 2100, VIEW, 1)).toBe(2400);
     expect(pageTarget(PLATES, 2400, VIEW, 1)).toBe(3300);
+    // 위로는 판의 처음으로 돌아간다.
+    expect(pageTarget(PLATES, 2100, VIEW, -1)).toBe(1800);
+    expect(pageTarget(PLATES, 2400, VIEW, -1)).toBe(1800);
+  });
+
+  it('남은 내용이 한 화면을 넘으면 화면의 85%씩 간다(앞 화면의 끝이 남아 이어 읽는다)', () => {
+    const tall: PlateSpan[] = [
+      { top: 0, height: 900 },
+      { top: 900, height: 3000 },
+      { top: 3900, height: 900 },
+    ];
+    expect(pageTarget(tall, 900, VIEW, 1)).toBe(900 + 765);
+    expect(pageTarget(tall, 900 + 765, VIEW, 1)).toBe(900 + 1530);
+    // 끝이 보이는 자리(3000)까지 남은 것이 한 화면 안이면 끝으로 간다.
+    expect(pageTarget(tall, 900 + 1530, VIEW, 1)).toBe(3000);
+    expect(pageTarget(tall, 3000, VIEW, -1)).toBe(3000 - 765);
+  });
+
+  it('화면보다 몇 px만 긴 판은 긴 판으로 보지 않는다(그 몇 px을 움직이는 데 한 번을 쓰지 않는다)', () => {
+    const snug: PlateSpan[] = [
+      { top: 0, height: 900 },
+      { top: 900, height: 910 },
+      { top: 1810, height: 900 },
+    ];
+    expect(pageTarget(snug, 900, VIEW, 1)).toBe(1810);
+    // 거슬러 올라올 때도 판의 처음으로 간다.
+    expect(pageTarget(snug, 1810, VIEW, -1)).toBe(900);
+    // 13px부터는 긴 판이다.
+    const longer: PlateSpan[] = [
+      { top: 0, height: 913 },
+      { top: 913, height: 900 },
+    ];
+    expect(pageTarget(longer, 0, VIEW, 1)).toBe(13);
+    expect(pageTarget(longer, 913, VIEW, -1)).toBe(13);
   });
 
   it('긴 판으로 거슬러 올라갈 때는 그 판의 끝이 보이는 자리로 간다', () => {
@@ -241,6 +277,32 @@ describe('focusRest', () => {
 
   it('어느 판에도 들지 않은 요소면 가까운 판의 자리를 쓴다', () => {
     expect(focusRest(PLATES, 900, 99000, 40, VIEW)).toBe(900);
+  });
+});
+
+describe('placeOf와 topOfPlace', () => {
+  it('놓인 자리를 판 번호와 그 안에서 내려간 거리로 적는다', () => {
+    expect(placeOf(PLATES, 900)).toEqual({ plate: 1, offset: 0 });
+    expect(placeOf(PLATES, 2100)).toEqual({ plate: 2, offset: 300 });
+    expect(placeOf(PLATES, 899.6)).toEqual({ plate: 1, offset: 0 });
+    expect(placeOf([], 0)).toBeNull();
+  });
+
+  it('화면 높이가 바뀌어 판의 자리가 달라져도 같은 판으로 돌아온다', () => {
+    const place = placeOf(PLATES, 900);
+    const shorter: PlateSpan[] = PLATES.map((_, index) => ({ top: index * 700, height: 700 }));
+    expect(place && topOfPlace(shorter, place, 700)).toBe(700);
+  });
+
+  it('긴 판 안에서 내려간 거리는 그 판의 끝이 보이는 자리를 넘지 않는다', () => {
+    expect(topOfPlace(PLATES, { plate: 2, offset: 300 }, VIEW)).toBe(2100);
+    expect(topOfPlace(PLATES, { plate: 2, offset: 900 }, VIEW)).toBe(2400);
+    // 판이 더는 길지 않으면 판의 처음이다.
+    expect(topOfPlace(PLATES, { plate: 1, offset: 300 }, VIEW)).toBe(900);
+  });
+
+  it('그 판이 없으면 null', () => {
+    expect(topOfPlace(PLATES, { plate: 9, offset: 0 }, VIEW)).toBeNull();
   });
 });
 

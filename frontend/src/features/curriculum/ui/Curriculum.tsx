@@ -29,7 +29,7 @@ export function Curriculum() {
       id={CURRICULUM_ID}
       data-plate="curriculum"
       data-plate-label={CURRICULUM_TITLE}
-      className="relative flex min-h-svh snap-start flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh]"
+      className="relative flex min-h-screen-now snap-start flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh] short:pb-[2.5svh]"
     >
       <PlateLabel>{CURRICULUM_TITLE}</PlateLabel>
       {/* 갈래 묶음보다 앞에 둔다. 뒤에 두면 마지막 갈래에 거는 last: 규칙이 어긋난다. */}
@@ -48,7 +48,7 @@ export function Curriculum() {
               {track.name}
             </Display>
             <p
-              className={`print-fade mt-3 mb-2.5 text-sm text-dim wide:mt-[18px] wide:mb-3.5 wide:text-base ${windows.body}`}
+              className={`print-fade mt-3 mb-2.5 text-sm text-dim wide:mt-[18px] wide:mb-3.5 wide:text-base short:mt-2 short:mb-2 ${windows.body}`}
             >
               {track.description}
             </p>
@@ -57,7 +57,7 @@ export function Curriculum() {
                 <li key={course.slug} className="border-t border-rule">
                   <Link
                     href={classHref(course.slug)}
-                    className={`group flex items-center gap-3 py-2 text-base leading-[1.35] font-medium -outline-offset-2 wide:py-3 wide:text-[19px] ${index === 0 ? 'justify-between' : 'justify-end'}`}
+                    className={`group flex items-center gap-3 py-2 text-base leading-[1.35] font-medium -outline-offset-2 wide:py-3 wide:text-[19px] short:py-1.5 short:text-[15px] ${index === 0 ? 'justify-between' : 'justify-end'}`}
                   >
                     {/* 누르면 이 글자가 상세 페이지의 제목으로 이어지며 커진다. */}
                     <ViewTransition name={classTitleTransition(course.slug)} share={CLASS_TITLE_SHARE} default="none">
@@ -74,7 +74,7 @@ export function Curriculum() {
             {index === 0 && (
               <Link
                 href={CURRICULUM_HREF}
-                className={`print-fade flex items-center justify-between gap-3 border-t border-rule py-2 text-base leading-[1.35] text-dim -outline-offset-2 hover:text-ink wide:py-3 wide:text-[19px] ${windows.body}`}
+                className={`print-fade flex items-center justify-between gap-3 border-t border-rule py-2 text-base leading-[1.35] text-dim -outline-offset-2 hover:text-ink wide:py-3 wide:text-[19px] short:py-1.5 short:text-[15px] ${windows.body}`}
               >
                 <span>{CURRICULUM_ALL_LABEL}</span>
                 <OpenMark />

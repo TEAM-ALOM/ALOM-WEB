@@ -70,13 +70,15 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
   return (
     <section
       {...scope}
-      className={`relative flex flex-col justify-end overflow-hidden ${plate ? 'min-h-svh snap-start' : 'mt-[10svh]'}`}
+      className={`relative flex flex-col justify-end overflow-hidden ${plate ? 'min-h-screen-now snap-start' : 'mt-[10svh]'}`}
     >
       {/*
         좁은 화면에서 별 점 그림이 놓일 자리. 내용 위의 남는 높이를 차지하고, 화면이 낮아도(앱 안 브라우저) 별이 들어갈 만큼은 남긴다.
         넓은 화면에서는 내용이 좌우로 갈라져 가운데가 비므로 자리를 따로 잡지 않는다(별은 판 높이의 비율로 놓인다).
       */}
-      {plate && <div data-dot-room aria-hidden="true" className="mt-14 mb-4 min-h-[30cqw] flex-1 wide:hidden" />}
+      {plate && (
+        <div data-dot-room aria-hidden="true" className="mt-14 mb-4 min-h-[30cqw] flex-1 wide:hidden short:mt-8" />
+      )}
       <footer
         className={`print-fade mx-[5cqw] grid gap-y-8 wide:mx-[2.5cqw] wide:grid-cols-2 wide:items-start ${fade} ${
           plate ? '' : 'border-t border-rule pt-10 wide:pt-12'
@@ -98,13 +100,14 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
           <div className="hidden wide:block">
             <Column id="footer-contact" column={FOOTER_CONTACT} />
           </div>
-          <div>
+          {/* 좁은 화면에서 옆 칸의 약관 링크와 마지막 줄의 글자 밑선을 맞춘다. 칸 바닥에 맞추면 글자 크기가 달라 1px 어긋난다. */}
+          <div className="self-baseline-last wide:self-auto">
             <p className={TITLE}>{FOOTER.roomTitle}</p>
             <address className="mt-2 text-[15px] leading-[1.6] font-medium not-italic wide:mt-3 wide:text-base">
               <Lines lines={FOOTER.room} />
             </address>
           </div>
-          <LegalLinks className="content-end self-end wide:hidden" />
+          <LegalLinks className="self-baseline-last wide:hidden" />
           <Copyright className="col-span-2 mt-3 wide:hidden" />
         </div>
       </footer>

@@ -1,5 +1,7 @@
 /**
  * 홈은 맨 위(히어로)에서 시작하게 한다.
+ * 홈에서 스크롤하는 것은 문서가 아니라 판을 담은 상자다(PlateScroller). 아래의 "스크롤"은 그 상자의 것이다.
+ * 상자의 자리를 되살리지 않는 브라우저에서는 아래의 되돌리기가 할 일이 없지만, 되살리는 브라우저가 있어 남겨 둔다.
  * 브라우저는 새로고침하거나 닫았던 페이지를 되살릴 때 전에 보던 스크롤 자리를 되살려서, 폰에서 열어 둔 탭을 당겨 새로고침하거나
  * 카카오톡 같은 인앱 브라우저로 같은 링크를 다시 열면 가운데 판에서 열린다.
  *
@@ -12,7 +14,8 @@
  *
  * 여는 방식마다:
  * - 새로고침: 감추고 되돌린다. 주소에 메뉴로 갔던 자리(#curriculum)가 남아 있어도 맨 위로 가고 그 표시를 지운다.
- * - 되살려 열기(back_forward): 다른 페이지를 보다가 뒤로 온 것이면 건드리지 않는다(상세에서 돌아오면 보던 판).
+ * - 되살려 열기(back_forward): 다른 페이지를 보다가 뒤로 온 것이면 건드리지 않고, 보던 판에서 열라고 적어 둔다
+ *   (alom:home-return. 상자가 뜰 때 returnPlace.ts가 읽는다).
  *   마지막으로 열렸던 문서가 홈 자신이면 닫았던 홈을 되살린 것이라 새로고침처럼 다룬다. 실측: 크롬은 같은 주소를 새로 열면
  *   맨 위에서 시작하고, 되살려 열 때만 전에 보던 판에서 시작한다.
  * - 처음 열기(navigate): 감추지 않는다(처음 온 사람의 첫 화면이 늦어진다). 그래도 자리가 되살아나면 맨 위로 되돌린다.
@@ -38,6 +41,11 @@ export function openAtTopOnReload(): void {
   }
   const restored = entry.type === 'back_forward';
   if (restored && lastDocument !== null && lastDocument !== '/') {
+    try {
+      window.sessionStorage.setItem('alom:home-return', '1');
+    } catch {
+      // 적어 두지 못하면 맨 위에서 열린다.
+    }
     return;
   }
   const hide = restored || entry.type === 'reload';
@@ -50,12 +58,14 @@ export function openAtTopOnReload(): void {
   const root = document.documentElement;
   const inputs = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
   const toTop = () => {
-    if (window.scrollY !== 0) {
-      window.scrollTo(0, 0);
+    // 이 스크립트가 돌 때는 상자가 아직 없어서 부를 때마다 찾는다.
+    const box = document.querySelector('[data-plate-scroller]');
+    if (box && box.scrollTop !== 0) {
+      box.scrollTop = 0;
     }
   };
   const release = () => {
-    window.removeEventListener('scroll', toTop);
+    window.removeEventListener('scroll', toTop, true);
     inputs.forEach((type) => window.removeEventListener(type, release, true));
     root.removeAttribute('data-plate-jump');
   };
@@ -75,7 +85,8 @@ export function openAtTopOnReload(): void {
   if (hide) {
     root.setAttribute('data-plate-jump', '');
   }
-  window.addEventListener('scroll', toTop, { passive: true });
+  // 상자의 스크롤 이벤트는 위로 퍼지지 않아서 잡는 단계로 듣는다.
+  window.addEventListener('scroll', toTop, { capture: true, passive: true });
   inputs.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }));
   if (document.readyState === 'complete') {
     reveal();

@@ -75,7 +75,7 @@ export function Reviews() {
       id={REVIEWS_ID}
       data-plate="reviews"
       data-plate-label={REVIEWS_TITLE}
-      className="relative flex min-h-svh snap-start flex-col justify-end overflow-hidden px-[5cqw] pt-[40svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
+      className="relative flex min-h-screen-now snap-start flex-col justify-end overflow-hidden px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
     >
       <PlateLabel>{REVIEWS_TITLE}</PlateLabel>
       <div
@@ -91,7 +91,10 @@ export function Reviews() {
               aria-hidden={!shown}
               className={`col-start-1 row-start-1 max-w-[62rem] self-end transition-[opacity,visibility] ease-out ${shown ? 'delay-200 duration-700' : 'invisible opacity-0 duration-300'}`}
             >
-              <Avatar path={AVATARS[index] ?? ''} className="mb-4 size-20 wide:mb-6 wide:size-28" />
+              <Avatar
+                path={AVATARS[index] ?? ''}
+                className="mb-4 size-20 wide:mb-6 wide:size-28 short:mb-3 short:size-16"
+              />
               <blockquote className="text-quote leading-[1.45] font-semibold wide:text-quote-wide">
                 <p>&ldquo;{review.quote}&rdquo;</p>
               </blockquote>

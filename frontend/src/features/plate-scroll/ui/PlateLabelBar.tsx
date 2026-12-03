@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { onPageScroll } from '@/common/lib/scroller';
 import { PLATE_SELECTOR } from '@/common/lib/site';
 
 interface LabelState {
@@ -39,11 +40,11 @@ export function PlateLabelBar() {
       frame ||= requestAnimationFrame(read);
     };
     schedule();
-    window.addEventListener('scroll', schedule, { passive: true });
+    const offScroll = onPageScroll(schedule);
     window.addEventListener('resize', schedule);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule);
+      offScroll();
       window.removeEventListener('resize', schedule);
     };
   }, []);

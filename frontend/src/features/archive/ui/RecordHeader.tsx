@@ -51,7 +51,7 @@ export function RecordHeader({ entry }: { entry: ArchiveEntry }) {
       </nav>
       {/* 목록의 기록 이름에서 이어져 커지는 제목이라, 열릴 때 따로 찍히는 연출은 두지 않는다. */}
       <ViewTransition name={recordTitleTransition(entry.slug)} share={TITLE_SHARE} default="none">
-        <Display as="h1" korean className="block text-[11cqw] [overflow-wrap:anywhere] wide:text-[5.5cqw]">
+        <Display as="h1" korean className="block w-fit text-[11cqw] [overflow-wrap:anywhere] wide:text-[5.5cqw]">
           {entry.title}
         </Display>
       </ViewTransition>

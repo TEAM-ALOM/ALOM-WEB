@@ -19,7 +19,7 @@ export const CLUBS: readonly Club[] = [
   { name: '아롬 fc', what: '풋살과 축구', years: [2025] },
   { name: '아롬덩크', what: '농구', years: [2025] },
   { name: '야발롬', what: '야구 직관', years: [2025, 2026] },
-  { name: '귤락', what: '밴드', years: [2025, 2026] },
+  { name: '귤락', what: '음악, 밴드', years: [2025, 2026] },
   { name: '아로므파티', what: '게임 내전과 미니 대회', years: [2026] },
   { name: '뮤롬들', what: '뮤지컬', years: [2025] },
   { name: '아로롱세카이', what: '일본 문화 탐구', years: [2025] },

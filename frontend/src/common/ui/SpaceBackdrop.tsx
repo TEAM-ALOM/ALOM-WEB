@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { pixelRatio, REDUCED_MOTION_QUERY } from '../lib/display';
 import { lcg } from '../lib/random';
+import { onPageScroll, pageScrollTop } from '../lib/scroller';
 
 // 모든 페이지 뒤에 깔리는 밤하늘. 레이아웃에 한 번만 놓여 페이지를 옮겨도 같은 별이 그대로 남는다.
 // 그래서 홈의 점 그림에서 하위 페이지로 넘어갈 때 우주가 끊기지 않는다.
@@ -138,7 +139,7 @@ export function SpaceBackdrop() {
         return;
       }
       sheets.forEach((sheet, index) => {
-        const offset = (window.scrollY * (LAYERS[index]?.parallax ?? 0)) % tileHeight;
+        const offset = (pageScrollTop() * (LAYERS[index]?.parallax ?? 0)) % tileHeight;
         sheet.style.translate = `0 ${(-offset).toFixed(2)}px`;
       });
     };
@@ -147,13 +148,13 @@ export function SpaceBackdrop() {
     };
 
     window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const offScroll = onPageScroll(onScroll);
     return () => {
       alive = false;
       window.clearTimeout(redrawTimer);
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onScroll);
+      offScroll();
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, []);

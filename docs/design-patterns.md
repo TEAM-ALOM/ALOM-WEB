@@ -108,12 +108,17 @@ export default function Page() {
 
 **무엇**: 계속 돌아가는 일(그리기, 스크롤 듣기)은 React 밖의 함수 하나로 묶는다. `start...()`를 부르면 켜지고, 돌려받은 것으로 끈다. React 컴포넌트는 화면에 붙을 때 켜고 떨어질 때 끄기만 한다.
 
-**어디**: `startPlateScroll()`, `startDotField(canvas, onUnavailable)`, `startEmblem(canvas, name, onUnavailable)`.
+**어디**: `startPlateScroll(scroller)`, `startDotField(canvas, onUnavailable)`, `startEmblem(canvas, name, onUnavailable)`.
 
 ```tsx
-export function PlateScroll() {
-  useEffect(() => startPlateScroll(), []);
-  return null;
+export function PlateScroller({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (box.current ? startPlateScroll(box.current) : undefined), []);
+  return (
+    <div ref={box} data-plate-scroller="" className="h-screen-now overflow-y-auto">
+      {children}
+    </div>
+  );
 }
 ```
 
@@ -147,6 +152,7 @@ export function DotFieldLazy() {
 
 | 표시 | 남기는 쪽 | 읽는 쪽 | 뜻 |
 | --- | --- | --- | --- |
+| `data-plate-scroller` | 홈의 판을 담은 상자(`PlateScroller`) | 판 넘기기, 점 그림, 별 배경, 이름표, 새로고침 스크립트 | 홈에서는 문서가 아니라 이 상자가 스크롤한다 |
 | `data-plate` | 홈의 각 판(`<section>`) | 판 넘기기, 점 그림 | 여기가 판 하나다 |
 | `data-plate-label` | 이름표가 있는 판(활동, 지원 등) | 위쪽 이름표(`PlateLabelBar`) | 이 판의 이름 |
 | `data-dot-room` | 그림 자리를 비워 둔 판 | 점 그림 | 그림을 이 자리의 가운데에 놓아라 |
@@ -154,7 +160,18 @@ export function DotFieldLazy() {
 
 **왜**: 판은 서버에서 만들어지는 HTML이고, 점 그림과 판 넘기기는 브라우저에서 도는 코드다. 서로 불러오게 하면 판을 만드는 기능마다 점 그림을 알아야 한다. 표시만 약속해 두면 새 판을 만들 때 `data-plate`를 붙이는 것으로 끝난다.
 
-**새로 만들 때**: 새 표시를 만들면 이 표에 더한다. 표시 이름은 한 곳에 상수로 둔다(`common/lib/site.ts`의 `PLATE_SELECTOR`). 읽는 쪽은 표시가 없을 때도 멈추지 않게 만든다.
+**새로 만들 때**: 새 표시를 만들면 이 표에 더한다. 표시 이름은 한 곳에 상수로 둔다(`common/lib/site.ts`의 `PLATE_SELECTOR`, `PLATE_SCROLLER_ATTRIBUTE`). 읽는 쪽은 표시가 없을 때도 멈추지 않게 만든다.
+
+### 홈은 문서가 아니라 상자가 스크롤한다
+
+홈의 판은 `PlateScroller` 상자 안에 있고, 스크롤하는 것은 그 상자다. 문서(`html`)는 홈에서 스크롤하지 않는다(`globals.css`의 `html:has([data-plate-scroller])`). 하위 페이지는 전처럼 문서가 스크롤한다.
+
+- **왜**: 폰에서는 문서가 스크롤될 때 브라우저의 주소창과 앱 안 브라우저(카카오톡, 슬랙)의 위아래 띠가 접혔다 펴진다. 그때마다 화면 높이가 바뀌어 판의 자리가 어긋났고, 판이 한 장씩 걸리지 않았다. iOS Safari는 문서의 내용을 위쪽 상태 표시줄 아래에도 그려서 글자가 비쳤다. 상자가 스크롤하면 문서는 움직이지 않으므로 이런 일이 없다.
+- **스크롤 위치를 읽을 때**: 홈과 하위 페이지에서 같이 쓰는 코드는 `window.scrollY` 대신 `common/lib/scroller.ts`의 `pageScrollTop()`을, `window`의 scroll 이벤트 대신 `onPageScroll()`을 쓴다. 상자의 scroll 이벤트는 위로 퍼지지 않아서 `window`에 그냥 걸면 듣지 못한다.
+- **판의 높이**: `min-h-screen-now`(지금 보이는 화면 높이, `100dvh`)를 쓴다. 상자의 높이(`h-screen-now`)와 같아야 판이 화면에 꼭 맞는다.
+- **화면보다 긴 판**: 낮은 화면에서 내용이 넘치는 판은 한 번 넘길 때 남은 만큼만 움직이고(`paging.ts`의 `pageTarget`), 끝이 보인 뒤에 다음 판으로 간다. 브라우저의 자유 스크롤에 맡기지 않는다. 내용이 많은 판은 낮은 폰 화면에서 간격을 줄여(`short:` 변형) 화면 하나에 들어가게 한다.
+- **스크롤바**: 홈의 상자는 스크롤바를 감춘다. 판은 한 장씩 넘기는 것이라 스크롤바를 끌면 판 사이 아무 데서나 멈춘다. 문서(`html`)의 스크롤바 자리는 홈에서도 그대로 잡아 두어, 홈과 하위 페이지를 오갈 때 오른쪽 위 메뉴가 옆으로 밀리지 않는다.
+- **보던 자리**: 상자의 스크롤 자리는 브라우저가 되살려 주지 않는다. 멈춘 판을 `sessionStorage`에 적어 두었다가(`plate-scroll/lib/returnPlace.ts`) 뒤로 가기로 돌아왔을 때만 그 판에서 연다.
 
 ## 8. 데이터는 찾는 함수로 꺼낸다
 

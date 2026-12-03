@@ -6,25 +6,51 @@ import { startPlateScroll } from '@/features/plate-scroll/ui/controller';
 const VIEW = 900;
 const FRAME = 1000 / 60;
 
+/** 판을 담은 상자가 스크롤된 거리. 상자의 scrollTop이 이 값을 읽고 쓴다. */
 let scrollY = 0;
+/** 컨트롤러가 상자를 옮길 때마다 적는 자리들. 보고 싶은 테스트가 배열을 넣는다. */
+let written: number[] | null = null;
+let scroller: HTMLElement = document.createElement('div');
 let stop: () => void = () => undefined;
 
-/** 높이가 VIEW인 판 count장을 놓고, scrollTo가 scrollY를 바로 바꾸는 가짜 창을 만든다. */
-function mount(count = 5): void {
+/**
+ * 높이가 VIEW인 상자에 판 count장을 놓는다. 판의 높이는 VIEW이고, heights에 적은 번호의 판만 그 높이다.
+ * jsdom은 배치를 하지 않아서 스크롤과 크기를 흉내 낸다.
+ */
+function mount(count = 5, heights: Record<number, number> = {}): void {
   scrollY = 0;
-  Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: VIEW });
-  window.scrollTo = ((_x: number, top: number) => {
-    scrollY = top;
-  }) as typeof window.scrollTo;
+  written = null;
+  scroller = document.createElement('div');
+  scroller.setAttribute('data-plate-scroller', '');
+  Object.defineProperty(scroller, 'scrollTop', {
+    configurable: true,
+    get: () => scrollY,
+    set: (top: number) => {
+      written?.push(top);
+      scrollY = top;
+    },
+  });
+  Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: VIEW });
+  scroller.getBoundingClientRect = () => ({ top: 0, height: VIEW }) as DOMRect;
+  let top = 0;
   for (let i = 0; i < count; i++) {
     const plate = document.createElement('section');
+    const height = heights[i] ?? VIEW;
+    const start = top;
     plate.setAttribute('data-plate', String(i));
     plate.id = `plate-${i}`;
-    plate.getBoundingClientRect = () => ({ top: i * VIEW - scrollY, height: VIEW }) as DOMRect;
-    document.body.append(plate);
+    plate.getBoundingClientRect = () => ({ top: start - scrollY, height }) as DOMRect;
+    scroller.append(plate);
+    top += height;
   }
-  stop = startPlateScroll();
+  document.body.append(scroller);
+  stop = startPlateScroll(scroller);
+}
+
+/** 컨트롤러가 아닌 것(브라우저의 초점 이동, 페이지에서 찾기)이 상자를 옮긴 것처럼 한다. */
+function scrolledTo(top: number): void {
+  scrollY = top;
+  scroller.dispatchEvent(new Event('scroll'));
 }
 
 function wheel(deltaY: number, deltaX = 0): WheelEvent {
@@ -62,22 +88,24 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   document.body.replaceChildren();
+  window.sessionStorage.clear();
+  // jsdom에는 ResizeObserver가 없다. 흉내 낸 테스트가 남긴 것을 걷는다.
+  Reflect.deleteProperty(globalThis, 'ResizeObserver');
   vi.useRealTimers();
 });
 
 describe('startPlateScroll', () => {
   it('브라우저 스냅은 시작할 때 한 번 끄고, 판을 넘긴 뒤에도 다시 켜지 않는다', () => {
     mount();
-    const root = document.documentElement;
-    expect(root.style.scrollSnapType).toBe('none');
+    expect(scroller.style.scrollSnapType).toBe('none');
 
     stream(FINGER);
     vi.advanceTimersByTime(1500);
 
     expect(scrollY).toBe(VIEW);
-    expect(root.style.scrollSnapType).toBe('none');
+    expect(scroller.style.scrollSnapType).toBe('none');
     stop();
-    expect(root.style.scrollSnapType).toBe('');
+    expect(scroller.style.scrollSnapType).toBe('');
   });
 
   it('한 번 밀면 관성이 길게 이어져도 한 판만 넘어간다', () => {
@@ -155,10 +183,7 @@ describe('startPlateScroll', () => {
     mount();
     scrollY = VIEW;
     const seen: number[] = [];
-    window.scrollTo = ((_x: number, top: number) => {
-      seen.push(top);
-      scrollY = top;
-    }) as typeof window.scrollTo;
+    written = seen;
     // 브라우저는 프레임이 시작된 시각을 넘겨준다. 같은 프레임 안에서 받은 휠 이벤트보다 이르다.
     window.requestAnimationFrame = (step: FrameRequestCallback) =>
       window.setTimeout(() => step(performance.now() - 24), FRAME);
@@ -186,13 +211,61 @@ describe('startPlateScroll', () => {
     expect(scrollY).toBe(0);
   });
 
-  it('판 사이에 멈춰 있으면(스크롤바, 키보드, 크기 변경) 잠시 뒤 가까운 판으로 간다', () => {
+  it('판 사이에 멈춰 있으면(초점 이동, 크기 변경) 잠시 뒤 가까운 판으로 간다', () => {
     mount();
-    scrollY = VIEW + 380;
-    window.dispatchEvent(new Event('scroll'));
+    scrolledTo(VIEW + 380);
     vi.advanceTimersByTime(1500);
 
     expect(scrollY).toBe(VIEW);
+  });
+
+  it('맨 아래에서 더 내리다가 쉬지 않고 올리면 앞 판으로 간다(끝에서 민 것의 관성으로 삼키지 않는다)', () => {
+    mount();
+    scrollY = VIEW * 4;
+    // 끝에서 더 내린다: 움직이지 않는다.
+    stream([...FINGER, ...momentum(22, 0.9, 6)]);
+    expect(scrollY).toBe(VIEW * 4);
+
+    // 손을 쉬지 않고 바로 올린다.
+    stream(FINGER.map((size) => -size));
+    vi.advanceTimersByTime(1500);
+
+    expect(scrollY).toBe(VIEW * 3);
+  });
+
+  it('끝에서 민 휠은 삼킨다(상자 밖으로 넘어가면 문서가 끌린다)', () => {
+    mount();
+    scrollY = VIEW * 4;
+
+    expect(wheel(40).defaultPrevented).toBe(true);
+    expect(scrollY).toBe(VIEW * 4);
+  });
+
+  it('화면 크기가 바뀌어 판의 자리가 달라지면 보던 판에 바로 다시 맞춘다', () => {
+    let resized: () => void = () => undefined;
+    Object.defineProperty(globalThis, 'ResizeObserver', {
+      configurable: true,
+      value: class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    });
+    mount();
+    stream(FINGER);
+    vi.advanceTimersByTime(1500);
+    expect(scrollY).toBe(VIEW);
+
+    // 주소창이 접혀 화면이 100px 높아졌다. 판도 그만큼 길어져서 둘째 판은 1000에서 시작한다.
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: VIEW + 100 });
+    scroller.querySelectorAll<HTMLElement>('section').forEach((plate, index) => {
+      plate.getBoundingClientRect = () => ({ top: index * (VIEW + 100) - scrollY, height: VIEW + 100 }) as DOMRect;
+    });
+    resized();
+
+    expect(scrollY).toBe(VIEW + 100);
   });
 
   it('PageDown·화살표·스페이스로 한 판씩 넘긴다', () => {
@@ -265,6 +338,57 @@ describe('startPlateScroll', () => {
       swipe(500, 490, 10);
       vi.advanceTimersByTime(1500);
 
+      expect(scrollY).toBe(0);
+    });
+
+    it('화면보다 긴 판에서는 한 번 밀면 그 판의 끝까지, 한 번 더 밀면 다음 판으로 간다(브라우저 스크롤에 맡기지 않는다)', () => {
+      mount(4, { 1: VIEW + 200 });
+      scrollY = VIEW;
+
+      swipe(700, 400, 6);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW + 200);
+
+      swipe(700, 400, 6);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW * 2 + 200);
+
+      // 되돌아올 때는 긴 판의 끝이 보이는 자리, 그다음이 판의 처음이다.
+      swipe(400, 700, 6);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW + 200);
+      swipe(400, 700, 6);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('마지막 판에서 더 내리려는 터치는 받지 않고 버린다. 그 뒤에 올리면 앞 판으로 간다', () => {
+      mount();
+      scrollY = VIEW * 4;
+
+      touch('touchstart', 700);
+      vi.advanceTimersByTime(FRAME);
+      const moved = touch('touchmove', 500);
+      touch('touchend', null);
+      vi.advanceTimersByTime(1500);
+      // 브라우저에 넘기지 않는다: 넘기면 문서가 끌리며 주소창과 앱의 띠가 움직인다.
+      expect(moved.defaultPrevented).toBe(true);
+      expect(scrollY).toBe(VIEW * 4);
+
+      swipe(400, 700, 6);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW * 3);
+    });
+
+    it('첫 판에서 아래로 당기는 것은 브라우저에 맡긴다(당겨서 새로고침)', () => {
+      mount();
+
+      touch('touchstart', 300);
+      vi.advanceTimersByTime(FRAME);
+      const moved = touch('touchmove', 500);
+      touch('touchend', null);
+
+      expect(moved.defaultPrevented).toBe(false);
       expect(scrollY).toBe(0);
     });
 
@@ -442,11 +566,39 @@ describe('startPlateScroll', () => {
 
       next.focus();
       // 브라우저가 링크가 겨우 보일 만큼만 스크롤한다. 가까운 판은 아직 앞 판이다.
-      scrollY = 240;
-      window.dispatchEvent(new Event('scroll'));
+      scrolledTo(240);
       vi.advanceTimersByTime(2000);
 
       expect(scrollY).toBe(VIEW);
+    });
+
+    it('홈을 떠났다가 뒤로 가기로 돌아오면 보던 판에서 연다', () => {
+      mount();
+      stream(FINGER);
+      vi.advanceTimersByTime(1500);
+      expect(scrollY).toBe(VIEW);
+      stop();
+      document.body.replaceChildren();
+
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      mount();
+
+      expect(scrollY).toBe(VIEW);
+    });
+
+    it('링크를 눌러 홈으로 들어오면 전에 보던 판이 아니라 맨 위에서 연다', () => {
+      mount();
+      stream(FINGER);
+      vi.advanceTimersByTime(1500);
+      stop();
+      document.body.replaceChildren();
+
+      // 뒤로 갔다가(다른 페이지) 거기서 링크를 눌러 홈으로 온다.
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      click(link('/'));
+      mount();
+
+      expect(scrollY).toBe(0);
     });
 
     it('정리하면 흐리게 지우던 표시도 걷는다', () => {
