@@ -209,6 +209,43 @@
   }
 }
 
+/*
+ * 스크롤할 때 별이 내용보다 느리게 따라 올라간다(SpaceBackdrop의 겹마다 --star-parallax).
+ * 스크롤에 묶인 CSS 움직임이라 브라우저가 스크롤과 같은 박자로 그린다. 스크립트로 옮기면 아이폰에서 초당 60번에 묶여,
+ * 120Hz로 움직이는 내용 뒤에서 별이 끊겨 보였다. 이 기능이 없는 브라우저에서는 SpaceBackdrop이 스크립트로 옮긴다.
+ * 스크롤 거리를 몰라도 되도록 STAR_RANGE(px)까지의 스크롤을 한 번의 움직임으로 잡는다. 그보다 길게 스크롤하면 별은 더 따라오지 않는다
+ * (무늬는 화면 세 장 높이라, 가장 많이 따라오는 겹이 화면 한 장을 넘기 전에 멈춰야 비지 않는다).
+ * 홈은 문서가 아니라 판을 담은 상자가 스크롤한다. 별은 그 상자 밖에 있어서 상자의 스크롤에 이름(--plate-scroll)을 붙여 html까지 보이게 한다.
+ */
+@keyframes star-parallax {
+  to {
+    translate: 0 calc(var(--star-range) * var(--star-parallax) * -1);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      timeline-scope: --plate-scroll;
+    }
+
+    [data-plate-scroller] {
+      scroll-timeline: --plate-scroll block;
+    }
+
+    [data-star-sheet] {
+      --star-range: 6000px;
+      animation: star-parallax linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 var(--star-range);
+    }
+
+    html:has([data-plate-scroller]) [data-star-sheet] {
+      animation-timeline: --plate-scroll;
+    }
+  }
+}
+
 @keyframes print-fade {
   from {
     opacity: 0;
