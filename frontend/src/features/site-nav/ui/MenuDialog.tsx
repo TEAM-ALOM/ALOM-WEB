@@ -5,8 +5,9 @@ import { useRef } from 'react';
 
 import type { NavLink } from '../lib/links';
 
+// -m-3 p-3: 글자는 제자리에 두고 누르는 넓이만 사방으로 12px 넓힌다. 글자만으로는 25×20px이라 폰에서 잘 눌리지 않는다.
 const FIXED_BUTTON =
-  'site-chrome print-fade-load fixed [--print-delay:100ms] top-[18px] right-[5vw] z-30 text-sm font-medium mix-blend-difference wide:hidden [view-transition-name:site-menu]';
+  'site-chrome print-fade-load fixed [--print-delay:100ms] top-[18px] right-[5vw] z-30 -m-3 p-3 text-sm font-medium mix-blend-difference wide:hidden [view-transition-name:site-menu]';
 
 /**
  * 모바일 메뉴. 네이티브 dialog라 Esc로 닫히고 포커스는 안에 갇힌다.
@@ -32,7 +33,7 @@ export function MenuDialog({ links }: { links: readonly NavLink[] }) {
         aria-label="메뉴"
         className="fixed inset-0 m-0 h-svh max-h-none w-svw max-w-none bg-paper p-[5vw] text-ink opacity-0 transition-[opacity,display,overlay] transition-discrete duration-200 ease-out open:flex open:flex-col open:opacity-100 motion-reduce:transition-none starting:open:opacity-0"
       >
-        <button type="button" onClick={close} className="-mt-0.5 self-end text-sm font-medium">
+        <button type="button" onClick={close} className="-mx-3 -mt-3.5 -mb-3 self-end p-3 text-sm font-medium">
           닫기
         </button>
         <nav aria-label="전체 메뉴" className="my-auto">
