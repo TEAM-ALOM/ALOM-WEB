@@ -16,6 +16,7 @@ import {
   plateTopOf,
   restingTop,
   startsGesture,
+  swipeDirection,
   topOfPlace,
 } from '@/features/plate-scroll/lib/paging';
 
@@ -181,6 +182,27 @@ describe('glideProgress', () => {
   it('프레임 시각이 시작 시각보다 앞서도 0이다(음수를 곡선에 넣으면 NaN이 된다)', () => {
     expect(glideProgress(1000, 992, 1000)).toBe(0);
     expect(easePage(glideProgress(1000, 992, 1000))).toBe(0);
+  });
+});
+
+describe('swipeDirection', () => {
+  it('톡 친 정도(24px 이하)는 제자리로 돌아간다', () => {
+    expect(swipeDirection(12, 0.1)).toBe(0);
+    expect(swipeDirection(-12, -0.1)).toBe(0);
+  });
+
+  it('천천히라도 끌어서 놓으면 그쪽으로 한 판 넘긴다', () => {
+    expect(swipeDirection(40, 0.05)).toBe(1);
+    expect(swipeDirection(-40, -0.05)).toBe(-1);
+  });
+
+  it('짧아도 빠르게 튕기면 넘긴다', () => {
+    expect(swipeDirection(10, 0.8)).toBe(1);
+    expect(swipeDirection(-10, -0.8)).toBe(-1);
+  });
+
+  it('많이 끌었어도 마지막에 반대로 튕기면 튕긴 쪽을 따른다', () => {
+    expect(swipeDirection(300, -0.8)).toBe(-1);
   });
 });
 
