@@ -9,7 +9,7 @@ export function Wordmark() {
   return (
     <Link
       href="/"
-      className="site-chrome print-fade-load fixed top-[18px] left-[5vw] z-30 [--print-delay:100ms] [view-transition-name:site-wordmark] wide:top-[22px] wide:left-[2.5vw]"
+      className="site-chrome print-fade-load fixed top-[18px] left-[5vw] z-30 -m-3 p-3 [--print-delay:100ms] [view-transition-name:site-wordmark] wide:top-[22px] wide:left-[2.5vw]"
     >
       <Image
         src="/images/alom-wordmark.png"

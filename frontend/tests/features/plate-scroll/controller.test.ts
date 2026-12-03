@@ -467,6 +467,59 @@ describe('startPlateScroll', () => {
       expect(scrollY).toBe(VIEW);
     });
 
+    describe('움직임 줄이기 설정', () => {
+      beforeEach(() => {
+        vi.spyOn(window, 'matchMedia').mockReturnValue({
+          matches: true,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        } as unknown as MediaQueryList);
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('터치로 밀면 미끄러지지 않고 다음 판에 바로 놓인다(자유 스크롤에 맡기지 않는다)', () => {
+        mount();
+        expect(scroller.style.scrollSnapType).toBe('none');
+
+        touch('touchstart', 700);
+        vi.advanceTimersByTime(FRAME);
+        const moved = touch('touchmove', 500);
+        touch('touchend', null);
+
+        // 시간을 흘리지 않아도 이미 다음 판이다.
+        expect(moved.defaultPrevented).toBe(true);
+        expect(scrollY).toBe(VIEW);
+        expect(scroller.style.touchAction).toBe('pan-x pinch-zoom');
+      });
+
+      it('휠과 키보드로도 한 판씩 바로 넘어간다', () => {
+        mount();
+        stream(FINGER);
+        expect(scrollY).toBe(VIEW);
+
+        vi.advanceTimersByTime(1500);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }));
+        expect(scrollY).toBe(VIEW * 2);
+      });
+
+      it('마지막 판에서 더 내리려는 터치는 버리고, 판 사이에 놓이면 가까운 판에 바로 놓는다', () => {
+        mount();
+        scrolledTo(VIEW * 4);
+        touch('touchstart', 700);
+        vi.advanceTimersByTime(FRAME);
+        expect(touch('touchmove', 500).defaultPrevented).toBe(true);
+        touch('touchend', null);
+        expect(scrollY).toBe(VIEW * 4);
+
+        scrolledTo(VIEW * 2 + 300);
+        vi.advanceTimersByTime(1500);
+        expect(scrollY).toBe(VIEW * 2);
+      });
+    });
+
     it('첫 판에서 아래로 당기는 것은 브라우저에 맡긴다(당겨서 새로고침)', () => {
       mount();
 
