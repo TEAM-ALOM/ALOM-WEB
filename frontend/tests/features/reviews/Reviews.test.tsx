@@ -110,10 +110,10 @@ describe('Reviews: 저절로 넘어가기', () => {
     const { container } = render(<Reviews />);
     const list = screen.getByRole('list', { name: '후기 고르기' });
 
-    fireEvent.mouseEnter(list);
+    fireEvent.pointerEnter(list, { pointerType: 'mouse' });
     wait(REVIEW_INTERVAL_MS * 3);
     expect(shownAuthor(container)).toBe(REVIEWS[0]?.author);
-    fireEvent.mouseLeave(list);
+    fireEvent.pointerLeave(list, { pointerType: 'mouse' });
 
     const button = within(list).getAllByRole('button')[2];
     act(() => {
@@ -125,6 +125,17 @@ describe('Reviews: 저절로 넘어가기', () => {
       button?.blur();
     });
 
+    wait(REVIEW_INTERVAL_MS + 100);
+    expect(shownAuthor(container)).toBe(REVIEWS[1]?.author);
+  });
+
+  it('손가락으로 누른 것은 마우스 올림으로 치지 않는다(iOS는 누를 때 mouseenter를 보내고 mouseleave를 늦게 보낸다)', () => {
+    vi.useFakeTimers();
+    const { container } = render(<Reviews />);
+    const list = screen.getByRole('list', { name: '후기 고르기' });
+
+    fireEvent.pointerEnter(list, { pointerType: 'touch' });
+    fireEvent.mouseEnter(list);
     wait(REVIEW_INTERVAL_MS + 100);
     expect(shownAuthor(container)).toBe(REVIEWS[1]?.author);
   });

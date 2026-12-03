@@ -30,12 +30,13 @@ describe('ArchiveList', () => {
     expect(within(projects).getAllByRole('link')).toHaveLength(23);
   });
 
-  it('카드는 상세로 가고, 날짜·사진 수나 기술·소개가 붙는다', () => {
+  it('카드는 상세로 가고, 날짜나 기술·소개가 붙는다. 사진 수는 적지 않는다', () => {
     render(<ArchiveList />);
 
     const hackathon = screen.getByRole('link', { name: /^해커톤/ });
     expect(hackathon).toHaveAttribute('href', '/archive/a561185d');
-    expect(hackathon).toHaveTextContent('2024. 04. 26 · 사진 9장');
+    expect(hackathon).toHaveTextContent('2024. 04. 26');
+    expect(hackathon).not.toHaveTextContent(/사진 \d+장/);
 
     const passtime = screen.getByRole('link', { name: /^PASSTIME/ });
     expect(passtime).toHaveTextContent('iOS · Android · Node');

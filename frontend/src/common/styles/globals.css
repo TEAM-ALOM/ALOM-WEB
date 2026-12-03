@@ -147,22 +147,6 @@
   }
 }
 
-/* 하위 페이지의 가는 선 목록 */
-@utility rule-list {
-  border-bottom: 1px solid var(--color-rule);
-}
-
-@utility rule-row {
-  border-top: 1px solid var(--color-rule);
-  padding-block: 0.75rem;
-}
-
-/* 가로로 넘기는 목록의 스크롤 막대를 글자 색 체계에 맞춘다. */
-@utility scrollbar-quiet {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-dim) var(--color-paper);
-}
-
 /*
  * 판이 인쇄되듯 한 겹씩 찍힌다(바탕 → 글자 → 점). 이동·블러 없이 위에서 아래로 드러난다.
  * 움직임 줄이기 설정이면 전부 꺼지고, 애니메이션이 안 되는 환경에서는 글자가 그냥 보인다.
