@@ -3,7 +3,13 @@
 세종대학교 중앙학술동아리 "아롬" 소개 사이트. Next.js 16 · React 19 · Tailwind 4 · npm.
 백엔드(FastAPI)는 `../backend`에 따로 있다.
 
-코드를 고치기 전에 [CONVENTIONS.md](./CONVENTIONS.md)를 읽는다. 폴더를 나누는 기준, 문구를 두는 자리, 테스트와 PR 규칙이 거기에 있다.
+| 문서 | 내용 |
+| --- | --- |
+| 이 문서 | 실행 방법, 페이지와 폴더 지도, 학기마다 고치는 파일 |
+| [GUIDE.md](./GUIDE.md) | 처음 고치는 사람을 위한 단계별 안내: 준비물, 글 고치기, 새 페이지 만들기, 올리기, 자주 만나는 오류 |
+| [CONVENTIONS.md](./CONVENTIONS.md) | 코드를 고칠 때 지키는 규칙 |
+
+저장소 전체의 구성과 앞으로의 계획은 [../README.md](../README.md)에 있다.
 
 ## 시작하기
 
@@ -70,15 +76,44 @@ images/         원본 이미지
 
 기능 폴더: `hero`, `curriculum`, `activities`, `reviews`, `apply`, `site-footer`, `site-nav`(메뉴), `archive`, `question`, `login`, `legal`(약관·방침), `not-found`, `dot-field`(점 그림), `plate-scroll`(판 넘기기), `share-image`(공유 미리보기 그림).
 
-## 학기마다 고치는 파일
+## 학기 초에 하는 일
+
+코드를 몰라도 아래 파일의 값만 바꾸면 된다. 바꾼 뒤 `npm run dev`로 화면을 확인하고 PR을 올린다.
+
+1. **모집 안내**: `src/common/lib/recruit.ts`
+   - `generation`(기수), `period`(화면에 그대로 보이는 모집 기간), `target`(지원 대상)을 고친다.
+   - 모집을 열 때는 `status`를 `'open'`으로, `formUrl`을 지원서 주소로 바꾼다. 둘 다 채워야 지원 버튼이 나온다.
+   - 모집이 끝나면 `status`를 `'closed'`로 되돌린다.
+2. **반 목록과 반 상세**: `src/features/curriculum/lib/classes.ts`
+   - 반을 더하거나 빼면 메인의 커리큘럼 판, `/curriculum`, 반 상세 페이지, `sitemap.xml`이 함께 바뀐다.
+   - 비어 있는 배열(주차, 후기, 사진)은 상세 화면에서 그 구역째 숨는다.
+   - 반마다의 점 그림은 `src/features/dot-field/lib/config.ts`의 `EMBLEM_NAMES`에 있는 slug에만 있다. 새 slug는 그림 자리가 비어 보인다.
+3. **학기 문구**: `src/features/curriculum/lib/content.ts`의 `CURRICULUM_TITLE`과 `curriculumLede`에 "2026학년도 2학기"가 적혀 있다.
+4. **자주 묻는 질문**: `src/features/question/lib/content.ts`
+5. **메인의 후기**: `src/features/reviews/lib/content.ts`의 `PICKS`가 어느 반의 누구 후기를 쓸지 정한다. 후기 원문은 `classes.ts`에 있다.
+6. **해가 바뀌면**: 푸터의 저작권 연도(`src/features/site-footer/lib/content.ts`).
+
+## 기록을 더할 때
+
+지난 활동과 프로젝트는 `src/features/archive/lib/records.ts`에 한 건씩 들어 있다.
+
+1. `records.ts`의 `RECORDS`에 항목을 더한다. `slug`는 주소에 쓰이므로 다른 기록과 겹치지 않는 영문·숫자로 정한다. `kind`는 `'activity'`(지난 활동) 또는 `'project'`(프로젝트)다.
+2. 사진은 `public/archive/<slug>/`에 넣고, `blocks`에 `{ type: 'image', src, width, height }`로 적는다. `width`와 `height`는 사진 파일의 실제 크기다.
+3. `src/features/archive/lib/notes.ts`의 `NOTES`에 한두 줄 소개(`summary`)와, 활동이면 묶음(`group`)을 적는다.
+4. 메인의 활동 판에서 그 기록으로 가는 링크를 달려면 `src/features/activities/lib/content.ts`에 더한다.
+
+사진에 찍힌 사람이 내려 달라고 하면 그 사진 파일과 `blocks`의 항목을 지운다. 개인 연락처는 옮기지 않는다.
+
+## 그 밖에 고칠 일이 있는 파일
 
 | 바꿀 것 | 파일 |
 | --- | --- |
-| 모집 기수·기간·지원서 주소 | `src/common/lib/recruit.ts` |
-| 반 목록과 반 상세 | `src/features/curriculum/lib/classes.ts` |
-| 자주 묻는 질문 | `src/features/question/lib/content.ts` |
-| 지난 활동·프로젝트 기록 | `src/features/archive/lib/records.ts` (사진은 `public/archive/<slug>/`) |
-| 약관·처리방침 | `src/features/legal/lib/content.ts` (고치면 시행일도 바꾼다) |
+| 사이트 이름·소개·공식 계정 주소 | `src/common/lib/site.ts` |
+| 상단 메뉴(푸터의 둘러보기도 같은 목록) | `src/features/site-nav/lib/links.ts` |
+| 푸터의 동아리방, 연락처 | `src/features/site-footer/lib/content.ts` |
+| 메인의 활동 판 문구 | `src/features/activities/lib/content.ts` |
+| 약관·개인정보 처리방침 | `src/features/legal/lib/content.ts` (고치면 시행일도 바꾼다) |
+| 404 화면 문구 | `src/features/not-found/lib/content.ts` |
 
 ## 판(plate)
 

@@ -1,7 +1,7 @@
 # 개발 컨벤션
 
 아롬 사이트를 고치는 사람이 읽는 문서다. 어디에 무엇을 두는지, 올리기 전에 무엇을 확인하는지를 적었다.
-시작 방법과 명령은 [README.md](./README.md)에 있다.
+시작 방법과 명령은 [README.md](./README.md)에, 처음 고치는 사람을 위한 단계별 안내는 [GUIDE.md](./GUIDE.md)에 있다.
 
 Next.js는 16이다. 익숙한 버전과 API가 다를 수 있으니 새 API를 쓰기 전에 `node_modules/next/dist/docs/`의 해당 문서를 읽는다(`AGENTS.md`).
 
