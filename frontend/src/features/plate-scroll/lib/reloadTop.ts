@@ -11,6 +11,8 @@
  * - 그 사이 가운데 판이 잠깐 비치지 않도록 판을 감췄다가(data-plate-jump, 메뉴로 건너뛸 때와 같은 표시) 맨 위에서 드러낸다.
  *   브라우저는 자리를 두 번 되살린다(실측: 글을 다 읽은 직후와 페이지가 다 뜬 직후). 그래서 다 뜬 뒤(pageshow)에 드러낸다.
  *   느린 연결에서 화면이 오래 비지 않도록 1.5초가 지나면 기다리지 않고 드러낸다.
+ * - 드러낼 때의 되돌리기도 손을 뗀 뒤에는 하지 않는다. 느린 연결에서는 다 뜨기 전에 사용자가 먼저 밀어 내려가는데,
+ *   그때 되돌리면 보던 판이 첫 판으로 튄다.
  *
  * 여는 방식마다:
  * - 새로고침: 감추고 되돌린다. 주소에 메뉴로 갔던 자리(#curriculum)가 남아 있어도 맨 위로 가고 그 표시를 지운다.
@@ -64,7 +66,10 @@ export function openAtTopOnReload(): void {
       box.scrollTop = 0;
     }
   };
+  // 손을 뗀 뒤(사용자가 손을 댔거나 기다리는 시간이 지났다)에는 스크롤을 건드리지 않는다.
+  let released = false;
   const release = () => {
+    released = true;
     window.removeEventListener('scroll', toTop, true);
     inputs.forEach((type) => window.removeEventListener(type, release, true));
     root.removeAttribute('data-plate-jump');
@@ -73,6 +78,10 @@ export function openAtTopOnReload(): void {
     // 두 프레임을 기다린다: 브라우저가 자리를 되살린 다음에 되돌려야 한다.
     window.requestAnimationFrame(() =>
       window.requestAnimationFrame(() => {
+        // 다 뜨기 전에 사용자가 이미 밀어 내려갔으면 그 자리를 둔다. 여기서 되돌리면 보던 판이 갑자기 첫 판으로 튄다.
+        if (released) {
+          return;
+        }
         toTop();
         root.removeAttribute('data-plate-jump');
         // 손을 대지 않아도 조금 뒤에는 놓는다. 화면 낭독기는 터치를 페이지에 넘기지 않고 초점으로 스크롤하고,

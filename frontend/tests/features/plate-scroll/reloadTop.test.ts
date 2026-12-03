@@ -128,6 +128,54 @@ describe('openAtTopOnReload', () => {
     expect(scrollY).toBe(0);
   });
 
+  it('다 뜨기 전에 사용자가 밀어 내려간 자리는 다 뜬 뒤에도 그대로 둔다', () => {
+    loading();
+    arriveBy('navigate');
+    openAtTopOnReload();
+
+    window.dispatchEvent(new Event('touchstart'));
+    restoreTo(659);
+    expect(scrollY).toBe(659);
+
+    window.dispatchEvent(new Event('pageshow'));
+    vi.advanceTimersByTime(100);
+    expect(scrollY).toBe(659);
+
+    // 느린 연결에서 기다리다 드러내는 쪽(1.5초)도 마찬가지다.
+    vi.advanceTimersByTime(2000);
+    expect(scrollY).toBe(659);
+  });
+
+  it('새로고침한 페이지가 다 뜨기 전에 손을 대면 바로 드러내고, 그 뒤로는 자리를 옮기지 않는다', () => {
+    loading();
+    arriveBy('reload');
+    openAtTopOnReload();
+    expect(hidden()).toBe(true);
+
+    window.dispatchEvent(new Event('touchstart'));
+    expect(hidden()).toBe(false);
+    restoreTo(1318);
+
+    vi.advanceTimersByTime(2000);
+    window.dispatchEvent(new Event('pageshow'));
+    vi.advanceTimersByTime(100);
+    expect(scrollY).toBe(1318);
+  });
+
+  it('느린 페이지에서 손을 뗀 뒤에 다 떠도 자리를 옮기지 않는다', () => {
+    loading();
+    arriveBy('navigate');
+    openAtTopOnReload();
+    // 1.5초에 드러내고 1초 뒤에 손을 뗀다. 그 뒤 화면 낭독기처럼 터치 없이 스크롤한 경우.
+    vi.advanceTimersByTime(2700);
+    restoreTo(659);
+    expect(scrollY).toBe(659);
+
+    window.dispatchEvent(new Event('pageshow'));
+    vi.advanceTimersByTime(100);
+    expect(scrollY).toBe(659);
+  });
+
   it('처음 열 때는 다 뜨고 1초가 지나면 손을 뗀다(페이지에서 찾기 같은 브라우저 스크롤을 막지 않는다)', () => {
     arriveBy('navigate');
     openAtTopOnReload();
