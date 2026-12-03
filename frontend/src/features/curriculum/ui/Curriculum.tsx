@@ -29,7 +29,7 @@ export function Curriculum() {
       id={CURRICULUM_ID}
       data-plate="curriculum"
       data-plate-label={CURRICULUM_TITLE}
-      className="relative flex min-h-screen-now snap-start flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh] short:pb-[2.5svh]"
+      className="relative flex min-h-screen-now snap-start snap-always flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh] short:pb-[2.5svh]"
     >
       <PlateLabel>{CURRICULUM_TITLE}</PlateLabel>
       {/* 갈래 묶음보다 앞에 둔다. 뒤에 두면 마지막 갈래에 거는 last: 규칙이 어긋난다. */}

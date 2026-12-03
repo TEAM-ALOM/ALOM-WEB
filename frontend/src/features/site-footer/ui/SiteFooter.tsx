@@ -70,7 +70,7 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
   return (
     <section
       {...scope}
-      className={`relative flex flex-col justify-end overflow-hidden ${plate ? 'min-h-screen-now snap-start' : 'mt-[10svh]'}`}
+      className={`relative flex flex-col justify-end overflow-hidden ${plate ? 'min-h-screen-now snap-start snap-always' : 'mt-[10svh]'}`}
     >
       {/*
         좁은 화면에서 별 점 그림이 놓일 자리. 내용 위의 남는 높이를 차지하고, 화면이 낮아도(앱 안 브라우저) 별이 들어갈 만큼은 남긴다.
