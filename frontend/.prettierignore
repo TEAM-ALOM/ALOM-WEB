@@ -1,0 +1,8 @@
+# 다른 React 프로젝트에서 쓰던 목록을 옮긴 것이다.
+# 이 앱의 생성물과 잠금 파일을 넣었다.
+.next
+coverage
+package-lock.json
+*.md
+*.yml
+*.yaml
