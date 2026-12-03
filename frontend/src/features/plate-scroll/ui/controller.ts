@@ -92,7 +92,7 @@ interface Glide {
  * - 터치: 손가락을 따라가다 뗀 뒤 한 판.
  * - 스페이스, PageDown/PageUp, 화살표: 한 판.
  * - 같은 페이지의 앵커 링크(메뉴): 옆 판이면 넘길 때처럼 흘러가고, 판을 건너뛰면 가는 쪽으로 미끄러지며 흐려졌다가 도착할 자리로 들어오며 드러난다.
- * - 그 밖의 스크롤(스크롤바, 화면 크기 변경, 끝에서의 브라우저 스크롤)이 판 사이에 멈추면 가까운 판으로 데려간다.
+ * - 그 밖의 스크롤(초점 이동, 페이지에서 찾기, 화면 크기 변경)이 판 사이에 멈추면 가까운 판으로 데려간다. 스크롤바는 감춰 둔다(PlateScroller).
  * 화면보다 긴 판 안에서는 남은 내용만큼 먼저 움직이고, 넘어갈 판이 없는 끝에서는 입력을 삼킨다(상자 밖으로 넘기면 문서가 끌린다).
  *
  * 켜져 있는 동안에는 CSS scroll-snap을 꺼 둔다. 넘길 때마다 껐다 켜면, 다시 켜는 순간 브라우저가
@@ -114,8 +114,6 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   let drag: Drag | null = null;
   /** 방금 초점을 받은 판 안의 요소. 그 초점 때문에 브라우저가 스크롤한 자리를 정리할 때만 본다. */
   let focused: HTMLElement | null = null;
-  /** 스크롤바를 마우스로 잡고 있는 중 */
-  let gripped = false;
   /** 마지막으로 멈춘 자리. 화면 크기가 바뀌면 여기로 다시 맞추고, 홈을 떠났다 돌아오면 여기서 다시 연다. */
   let place: Place | null = null;
 
@@ -528,11 +526,6 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     if (motionQuery.matches || glide || drag || jumpTimer) {
       return;
     }
-    if (gripped) {
-      // 스크롤바를 잡은 채 잠깐 멈춘 것이다. 여기서 판으로 데려가면 손과 싸운다. 놓은 뒤에 정리한다.
-      scheduleSettle();
-      return;
-    }
     const plates = readPlates();
     let target = restingTop(plates, scrollTop(), viewHeight());
     // Tab으로 다음 판의 링크에 초점이 가면 브라우저는 그 링크가 겨우 보일 만큼만 스크롤한다.
@@ -550,18 +543,6 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
 
   const onScroll = () => {
     if (!glide && !motionQuery.matches) {
-      scheduleSettle();
-    }
-  };
-
-  // 스크롤바를 누르면 상자 자신이 눌린 것으로 온다(내용을 누르면 그 안의 요소가 대상이다).
-  const onGrip = (event: MouseEvent) => {
-    gripped = event.target === scroller;
-  };
-  // 스크롤바에서 뗀 것은 mouseup으로 오지 않는 브라우저가 있어서, 버튼이 떨어진 채 움직이는 것으로도 안다.
-  const onRelease = (event: MouseEvent) => {
-    if (gripped && event.buttons === 0) {
-      gripped = false;
       scheduleSettle();
     }
   };
@@ -595,9 +576,6 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('click', onClick, { capture: true });
   scroller.addEventListener('scroll', onScroll, { passive: true });
-  scroller.addEventListener('mousedown', onGrip);
-  window.addEventListener('mouseup', onRelease);
-  window.addEventListener('mousemove', onRelease, { passive: true });
   window.addEventListener('focusin', onFocusIn);
   // 테스트 환경(jsdom)에는 ResizeObserver가 없다.
   const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reanchor);
@@ -630,9 +608,6 @@ export function startPlateScroll(scroller: HTMLElement): () => void {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('click', onClick, { capture: true });
     scroller.removeEventListener('scroll', onScroll);
-    scroller.removeEventListener('mousedown', onGrip);
-    window.removeEventListener('mouseup', onRelease);
-    window.removeEventListener('mousemove', onRelease);
     window.removeEventListener('focusin', onFocusIn);
     resizeObserver?.disconnect();
     motionQuery.removeEventListener('change', onMotionChange);

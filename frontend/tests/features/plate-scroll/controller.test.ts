@@ -47,7 +47,7 @@ function mount(count = 5, heights: Record<number, number> = {}): void {
   stop = startPlateScroll(scroller);
 }
 
-/** 컨트롤러가 아닌 것(스크롤바, 브라우저의 초점 이동)이 상자를 옮긴 것처럼 한다. */
+/** 컨트롤러가 아닌 것(브라우저의 초점 이동, 페이지에서 찾기)이 상자를 옮긴 것처럼 한다. */
 function scrolledTo(top: number): void {
   scrollY = top;
   scroller.dispatchEvent(new Event('scroll'));
@@ -211,23 +211,9 @@ describe('startPlateScroll', () => {
     expect(scrollY).toBe(0);
   });
 
-  it('판 사이에 멈춰 있으면(스크롤바, 키보드, 크기 변경) 잠시 뒤 가까운 판으로 간다', () => {
+  it('판 사이에 멈춰 있으면(초점 이동, 크기 변경) 잠시 뒤 가까운 판으로 간다', () => {
     mount();
     scrolledTo(VIEW + 380);
-    vi.advanceTimersByTime(1500);
-
-    expect(scrollY).toBe(VIEW);
-  });
-
-  it('스크롤바를 잡고 있는 동안에는 판으로 데려가지 않고, 놓으면 데려간다', () => {
-    mount();
-    // 스크롤바를 누르면 상자 자신이 눌린 것으로 온다.
-    scroller.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, buttons: 1 }));
-    scrolledTo(VIEW + 380);
-    vi.advanceTimersByTime(1500);
-    expect(scrollY).toBe(VIEW + 380);
-
-    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 0 }));
     vi.advanceTimersByTime(1500);
 
     expect(scrollY).toBe(VIEW);
