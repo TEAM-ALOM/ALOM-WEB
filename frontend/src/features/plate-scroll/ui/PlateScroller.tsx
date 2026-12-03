@@ -21,7 +21,7 @@ export function PlateScroller({ children }: { children: ReactNode }) {
     <div
       ref={box}
       {...{ [PLATE_SCROLLER_ATTRIBUTE]: '' }}
-      className="h-screen-now snap-y snap-mandatory [scrollbar-width:none] overflow-x-hidden overflow-y-auto [&::-webkit-scrollbar]:hidden"
+      className="h-screen-now snap-y snap-mandatory [scrollbar-width:none] overflow-x-hidden overflow-y-auto overscroll-y-none [&::-webkit-scrollbar]:hidden"
     >
       {children}
     </div>

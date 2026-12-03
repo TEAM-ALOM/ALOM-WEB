@@ -1,5 +1,6 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
 
 import { pixelRatio, REDUCED_MOTION_QUERY } from '../lib/display';
@@ -131,11 +132,13 @@ export function SpaceBackdrop() {
     };
 
     // 스크롤한 만큼 조금씩 올린다. 무늬 한 장 높이를 넘으면 처음으로 돌아가는데, 이어 붙는 무늬라 티가 나지 않는다.
+    // 스크롤에 묶인 CSS 움직임을 쓸 수 있는 브라우저에서는 CSS가 맡는다(globals.css의 star-parallax). 이것은 그 기능이 없을 때만 돈다.
     const still = window.matchMedia(REDUCED_MOTION_QUERY);
+    const byCss = typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline', 'scroll()') === true;
     let frame = 0;
     const shift = () => {
       frame = 0;
-      if (tileHeight === 0 || still.matches) {
+      if (byCss || tileHeight === 0 || still.matches) {
         return;
       }
       sheets.forEach((sheet, index) => {
@@ -144,7 +147,9 @@ export function SpaceBackdrop() {
       });
     };
     const onScroll = () => {
-      frame ||= requestAnimationFrame(shift);
+      if (!byCss) {
+        frame ||= requestAnimationFrame(shift);
+      }
     };
 
     window.addEventListener('resize', onResize);
@@ -166,9 +171,17 @@ export function SpaceBackdrop() {
       className="pointer-events-none fixed inset-x-0 top-0 z-0 h-screen-tall overflow-hidden text-ink"
     >
       {LAYERS.map((layer) => (
-        <div key={layer.seed} data-star-sheet="" className={`absolute inset-0 will-change-transform ${layer.breathe}`}>
-          {/* 흐름으로 한 장, 스크롤로 한 장까지 밀려도 비지 않게 세로 세 장 크기로 깐다. 옆으로도 흐르는 겹만 가로 두 장이다. */}
-          <div data-star-tile="" className={`absolute top-0 left-0 h-[300%] ${layer.span} ${layer.drift}`} />
+        // 스크롤로 옮기는 겹(data-star-sheet)과 반짝이는 겹을 나눈다. 둘 다 CSS 움직임이라 한 요소에 두면 서로 덮어쓴다.
+        <div
+          key={layer.seed}
+          data-star-sheet=""
+          style={{ '--star-parallax': layer.parallax } as CSSProperties}
+          className="absolute inset-0 will-change-transform"
+        >
+          <div className={`absolute inset-0 ${layer.breathe}`}>
+            {/* 흐름으로 한 장, 스크롤로 한 장까지 밀려도 비지 않게 세로 세 장 크기로 깐다. 옆으로도 흐르는 겹만 가로 두 장이다. */}
+            <div data-star-tile="" className={`absolute top-0 left-0 h-[300%] ${layer.span} ${layer.drift}`} />
+          </div>
         </div>
       ))}
     </div>
