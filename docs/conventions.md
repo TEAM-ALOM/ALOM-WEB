@@ -56,6 +56,7 @@ common → features → views → app
 
 - 움직임 줄이기 설정(`prefers-reduced-motion`)을 따른다. 자바스크립트에서는 `common/lib/display.ts`의 `REDUCED_MOTION_QUERY`로 확인한다.
 - 페이지는 `PageTransition`으로 감싼다. 떠나는 화면은 바로 사라지고 새 화면이 옅은 데서 나타난다. 메뉴의 페이지끼리 옮길 때 떠나는 화면이 별로 흩날리는 것은 `StarGather`가 맡는다.
+- 좁은 화면의 메뉴(`MenuDialog`)는 열 때 상자가 옅은 데서 나타나고 메뉴 글자가 한 줄씩 떠오른다(`globals.css`의 `.menu-item`). 바탕이 뒤 페이지와 같은 색이라 옅어지는 것만으로는 바뀌는 것이 보이지 않는다. 닫을 때는 Safari가 dialog의 닫힘을 전환하지 못해서, 닫기와 Esc는 먼저 옅게 한 뒤 `close()`를 부른다. 링크를 누를 때는 바로 닫는다.
 - 스크롤에 따라 글자가 찍히는 효과는 `print-wipe`·`print-fade`, 페이지가 열릴 때 한 번 찍히는 효과는 `print-wipe-load`·`print-fade-load` 클래스를 쓴다.
 - 캔버스를 그릴 때 화소 밀도는 `pixelRatio()`로 얻는다(최대 2배). 화면 밖이거나 다 그렸으면 `requestAnimationFrame`을 멈춘다.
 
