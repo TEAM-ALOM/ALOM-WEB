@@ -282,7 +282,7 @@ export const GROUP_LABEL: Record<ClassGroup, string> = {
 | 전역 상태 라이브러리(Redux 등), React Context | 상태는 그것을 쓰는 컴포넌트 안에 둔다. 기능끼리는 표시(7)로 주고받는다 |
 | 화면 부품 라이브러리(버튼, 팝업 묶음) | Tailwind와 브라우저의 요소(14) |
 | 움직임 라이브러리 | CSS(13)와 React의 `ViewTransition`(페이지 전환) |
-| 데이터 받아 오기 라이브러리 | 글은 파일에서 읽는다(1, 8). 서버에 보내는 것은 로그인 하나이고 `common/lib/api.ts`의 `apiPost`를 쓴다 |
+| 데이터 받아 오기 라이브러리 | 글은 파일에서 읽는다(1, 8). 지금 서버에 보내는 것은 없다. 보낼 일이 생기면 `common/lib/api.ts`의 `apiPost`를 쓴다 |
 | `useMemo`, `useCallback`, `React.memo` | 다시 그리는 일이 드물어 쓸 곳이 없었다. 느린 곳을 재서 확인한 뒤에만 쓴다 |
 
 실행에 필요한 패키지는 `next`, `react`, `react-dom`, 글꼴(`pretendard`) 넷뿐이다. 패키지를 더하기 전에, 그것이 없으면 정말 안 되는지 따져 본다.

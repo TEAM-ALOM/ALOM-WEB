@@ -16,18 +16,17 @@ describe('sitemap', () => {
     expect(new Set(urls).size).toBe(urls.length);
   });
 
-  it('반과 기록의 상세 페이지를 전부 싣고, 로그인은 싣지 않는다', () => {
+  it('반과 기록의 상세 페이지를 전부 싣는다', () => {
     CLASSES.forEach(({ slug }) => expect(urls).toContain(`${SITE_URL}/curriculum/${slug}`));
     RECORDS.forEach(({ slug }) => expect(urls).toContain(`${SITE_URL}/archive/${slug}`));
     ['/', '/curriculum', '/archive', '/question', '/terms', '/privacy'].forEach((path) =>
       expect(urls).toContain(`${SITE_URL}${path}`),
     );
-    expect(urls.some((url) => url.includes('/login'))).toBe(false);
   });
 });
 
 describe('robots', () => {
-  it('로그인과 API는 막고 sitemap을 알린다', () => {
+  it('API는 막고 sitemap을 알린다', () => {
     const { rules, sitemap: map } = robots();
 
     expect(rules).toEqual([{ userAgent: '*', allow: '/', disallow: ['/api/'] }]);
