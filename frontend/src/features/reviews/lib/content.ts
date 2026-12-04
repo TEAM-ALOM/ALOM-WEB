@@ -1,6 +1,6 @@
 import { CLASSES } from '@/features/curriculum/lib/classes';
 
-export interface Review {
+interface Review {
   /** 목록에서 겹치지 않는 값: 반 slug와 가린 이름 */
   key: string;
   quote: string;

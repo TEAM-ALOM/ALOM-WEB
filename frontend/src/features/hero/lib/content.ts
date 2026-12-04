@@ -1,10 +1,10 @@
-export interface WordPart {
+interface WordPart {
   /** 굵게 보이는 앞 글자 */
   strong: string;
   rest: string;
 }
 
-export interface HeroContent {
+interface HeroContent {
   alpha: WordPart;
   omega: WordPart;
   /** 데스크톱에서만 오른쪽 위에 보인다. */

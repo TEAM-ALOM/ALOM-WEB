@@ -5,8 +5,7 @@ import { PLATE_SCROLLER_ATTRIBUTE } from './site';
  * 홈에서 문서를 스크롤하지 않는 까닭: 폰 브라우저와 앱 안 브라우저는 문서가 스크롤되면 주소창과 위아래 띠를 접었다 펴서
  * 화면 높이가 바뀌고, 문서의 내용을 상태바 밑까지 그린다. 화면 하나에 딱 맞춘 판은 그때마다 어긋난다.
  */
-export const plateScroller = (): HTMLElement | null =>
-  document.querySelector<HTMLElement>(`[${PLATE_SCROLLER_ATTRIBUTE}]`);
+const plateScroller = (): HTMLElement | null => document.querySelector<HTMLElement>(`[${PLATE_SCROLLER_ATTRIBUTE}]`);
 
 /** 지금 스크롤된 거리(px). 홈에서는 상자의 것, 다른 페이지에서는 문서의 것이다. */
 export const pageScrollTop = (): number => plateScroller()?.scrollTop ?? window.scrollY;

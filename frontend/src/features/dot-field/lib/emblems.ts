@@ -373,7 +373,7 @@ function partsDl(): Part[] {
 }
 
 /** project: 네 귀퉁이의 작은 별 넷이 점선 꼬리를 그리며 가운데의 큰 별 하나로 모인다. */
-export const PROJECT_CENTER_RADIUS = 0.16;
+const PROJECT_CENTER_RADIUS = 0.16;
 function partsProject(): Part[] {
   const corners: Point[] = [
     [-0.37, -0.37],
@@ -504,7 +504,7 @@ const EMBLEM_SPARKLES: Partial<Record<EmblemName, readonly { at: Point; radius: 
   project: [{ at: [0, 0], radius: PROJECT_CENTER_RADIUS }],
 };
 
-export interface EmblemLayout {
+interface EmblemLayout {
   /** 같은 판 둘(from = to)을 이어 붙인 점 좌표(캔버스 안의 CSS px). */
   positions: Float32Array;
   /** 이 번호부터는 캔버스 전체에 흩어져 떠도는 별 */
