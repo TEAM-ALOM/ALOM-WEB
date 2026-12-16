@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { ViewTransition } from 'react';
 
 import { TITLE_SHARE } from '@/common/lib/transitions';
-import { Display } from '@/common/ui/Display';
 
 import {
   activityGroups,
@@ -108,12 +107,18 @@ function ProjectCard({ entry }: { entry: ArchiveEntry }) {
   );
 }
 
-/** 큰 묶음의 머리. 홈의 판 제목처럼 크게. */
+/**
+ * 큰 묶음의 머리. 페이지 제목(Display)보다 한 단 낮은 중간 크기로 둔다.
+ * 페이지 제목과 크기가 비슷하면 제목이 둘처럼 읽혀서 크기만 낮춘다. 위아래에 이미 가는 줄이 있어 줄은 더하지 않는다.
+ */
 function SectionTitle({ id, children }: { id: string; children: string }) {
   return (
-    <Display as="h2" korean id={id} className="block text-[12cqw] wide:text-[5.5cqw]">
+    <h2
+      id={id}
+      className="font-sans text-[7.5cqw] leading-display-ko font-extrabold tracking-display-ko text-ink wide:text-[2.6cqw]"
+    >
       {children}
-    </Display>
+    </h2>
   );
 }
 

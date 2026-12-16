@@ -1,10 +1,11 @@
+import { PLATE_INKS } from '@/common/lib/ink';
 import type { Recruit } from '@/common/lib/recruit';
 import { APPLY_ID, isRecruiting, RECRUIT } from '@/common/lib/recruit';
 import { Display } from '@/common/ui/Display';
 import { PlateLabel } from '@/common/ui/PlateLabel';
 
 const TITLE = '지원 안내';
-const BUTTON = 'inline-block bg-ink px-5 py-3 text-[15px] font-semibold text-paper wide:text-base';
+const BUTTON = 'inline-block bg-accent px-5 py-3 text-[15px] font-semibold text-paper wide:text-base';
 const LINK = 'underline decoration-dim underline-offset-4';
 
 /** 지원 판. 모집 중이면 지원 버튼을, 아니면 다음 모집을 어디서 알리는지를 보여 준다. */
@@ -16,6 +17,7 @@ export function Apply({ recruit = RECRUIT }: { recruit?: Recruit }) {
     <section
       id={APPLY_ID}
       data-plate="apply"
+      data-ink={PLATE_INKS.apply}
       data-plate-label={TITLE}
       className="relative min-h-screen-now snap-start snap-always overflow-hidden"
     >

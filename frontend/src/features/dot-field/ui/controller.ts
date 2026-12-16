@@ -10,6 +10,7 @@ import type { SampledMap } from '../lib/density';
 import { prepareDensityMap } from '../lib/density';
 import type { Follower } from '../lib/follow';
 import { follow, followerAt } from '../lib/follow';
+import type { DotInk } from '../lib/inks';
 import type { ShapeMotions } from '../lib/motion';
 import type { PlateMotionFrame, PlateRect } from '../lib/placement';
 import { dotScaleAt, heroSparkles, placeAll, placeMotions } from '../lib/placement';
@@ -17,6 +18,8 @@ import { flowAt, plateAt, scrollAt } from '../lib/progress';
 import type { ShapeSet } from '../lib/shapes';
 import { buildShapesWithMotion } from '../lib/shapes';
 import { loadDensityMaps } from './densityMaps';
+import { printedAt } from './printedAt';
+import { readDotInk } from './readInk';
 import type { DotRenderer } from './renderer';
 import { createDotRenderer } from './renderer';
 
@@ -65,6 +68,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let motionFrames: PlateMotionFrame[] = [];
   let plates: HTMLElement[] = [];
   let tops: number[] = [];
+  /** 판마다 걸린 별색(data-ink). 판 순서와 같다. */
+  let inks: DotInk[] = [];
   let ready = false;
   let viewport: Viewport = viewportFor(window.innerWidth);
   let sparkles: [number, number, number][] = [];
@@ -94,6 +99,7 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       return;
     }
     plates = Array.from(document.querySelectorAll<HTMLElement>(PLATE_SELECTOR));
+    inks = plates.map(readDotInk);
     const scrolled = pageScrollTop();
     const rects: PlateRect[] = plates.map((plate) => {
       const rect = plate.getBoundingClientRect();
@@ -177,6 +183,7 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       motionFrames: [motionFrames[flow.from], motionFrames[flow.from + 1]],
       // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
       sparkles: calm || flow.from !== 0 ? [] : sparkles,
+      inks: [inks[flow.from], inks[flow.from + 1]],
     });
   }
 
@@ -286,7 +293,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     );
     ready = true;
     dirty = true;
-    introStart = performance.now() + INTRO_DELAY_MS;
+    // 첫 화면 글자가 다 찍힌 뒤에 모인다. 이미 다 찍혔으면 잠깐 쉬고 바로 모인다.
+    introStart = Math.max(performance.now() + INTRO_DELAY_MS, printedAt(document.querySelector(PLATE_SELECTOR)));
     schedule();
   }
 

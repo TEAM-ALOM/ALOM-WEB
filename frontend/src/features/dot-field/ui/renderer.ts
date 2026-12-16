@@ -1,6 +1,9 @@
 import { ATTRIBUTE_STRIDE } from '../lib/attributes';
+import type { DotInk } from '../lib/inks';
+import { NO_INK } from '../lib/inks';
 import { MOTION_STRIDE } from '../lib/motion';
 import type { PlateMotionFrame } from '../lib/placement';
+import { readPalette } from './readInk';
 import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 
 const FLOAT_BYTES = 4;
@@ -27,6 +30,8 @@ export interface Frame {
   motionFrames?: readonly [PlateMotionFrame | undefined, PlateMotionFrame | undefined];
   /** 첫 판의 네 갈래 별 [x, y, 반지름](문서 좌표). 셋까지만 쓴다. 비우면 움직이지 않는다. */
   sparkles: readonly (readonly [number, number, number])[];
+  /** 별색 [출발 판, 도착 판]. 없으면 모두 흰색이다. */
+  inks?: readonly [DotInk | undefined, DotInk | undefined];
 }
 
 export interface Geometry {
@@ -121,6 +126,9 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     frameTo: uniform('u_frameTo'),
     viewport: uniform('u_viewport'),
     dpr: uniform('u_dpr'),
+    inkFrom: uniform('u_inkFrom'),
+    inkTo: uniform('u_inkTo'),
+    palette: uniform('u_palette'),
   };
 
   const vao = gl.createVertexArray();
@@ -141,6 +149,10 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
+  // 다섯을 섞는 별색(첫 화면)에 쓸 색들. 페이지가 열려 있는 동안 바뀌지 않으므로 한 번만 올린다.
+  gl.uniform3fv(u.palette, new Float32Array(readPalette().flat()));
+  const setInk = (location: WebGLUniformLocation | null, ink: DotInk) =>
+    gl.uniform4f(location, ink.rgb[0], ink.rgb[1], ink.rgb[2], ink.mode);
 
   const bindPositions = (from: number) => {
     if (from === boundFrom) {
@@ -230,6 +242,8 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       gl.uniform3f(u.frameTo, toFrame?.[2] ?? 1, toFrame?.[3] ?? 0, toFrame?.[4] ?? 0);
       gl.uniform2f(u.viewport, cssWidth, cssHeight);
       gl.uniform1f(u.dpr, dpr);
+      setInk(u.inkFrom, frame.inks?.[0] ?? NO_INK);
+      setInk(u.inkTo, frame.inks?.[1] ?? NO_INK);
       gl.drawArrays(gl.POINTS, 0, pointCount);
     },
 

@@ -4,6 +4,7 @@ import type { FocusEvent, PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { REDUCED_MOTION_QUERY } from '@/common/lib/display';
+import { PLATE_INKS } from '@/common/lib/ink';
 import { PlateLabel } from '@/common/ui/PlateLabel';
 
 import { AVATAR_BOX, avatarPath, seedOf } from '../lib/avatar';
@@ -76,6 +77,7 @@ export function Reviews() {
       ref={sectionRef}
       id={REVIEWS_ID}
       data-plate="reviews"
+      data-ink={PLATE_INKS.reviews}
       data-plate-label={REVIEWS_TITLE}
       className="relative flex min-h-screen-now snap-start snap-always flex-col justify-end overflow-hidden px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pb-[8svh]"
     >
@@ -129,7 +131,7 @@ export function Reviews() {
                   <span
                     aria-hidden="true"
                     style={{ animationDuration: `${REVIEW_INTERVAL_MS}ms` }}
-                    className={`absolute -top-px left-0 h-px w-full origin-left bg-ink ${running ? 'motion-safe:animate-[review-progress_linear_both]' : ''}`}
+                    className={`absolute -top-px left-0 h-px w-full origin-left bg-accent ${running ? 'motion-safe:animate-[review-progress_linear_both]' : ''}`}
                   />
                 )}
                 <span className="block font-medium">{review.author}</span>
@@ -143,10 +145,14 @@ export function Reviews() {
   );
 }
 
-/** 멘트 위에 놓는 점으로 찍은 익명 얼굴. 꾸밈이라 화면 낭독기에는 감춘다. 색은 글자색을 따른다. */
+/** 멘트 위에 놓는 점으로 찍은 익명 얼굴. 꾸밈이라 화면 낭독기에는 감춘다. 색은 판의 별색(accent)이다. */
 function Avatar({ path, className }: { path: string; className: string }) {
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${AVATAR_BOX} ${AVATAR_BOX}`} className={`block fill-current ${className}`}>
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${AVATAR_BOX} ${AVATAR_BOX}`}
+      className={`block fill-current text-accent ${className}`}
+    >
       <path d={path} />
     </svg>
   );

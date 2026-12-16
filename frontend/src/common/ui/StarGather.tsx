@@ -23,9 +23,12 @@ const STARS_MIN = 2800;
 const STARS_MAX = 8500;
 /** 이보다 적게 뽑히면 모양이 읽히지 않으므로 별 없이 넘어간다. */
 const STARS_TOO_FEW = 120;
-/** 흩날리는 시간, 옅어지기 전에 적어도 흩날리는 시간, 새 화면이 오지 않을 때 기다리는 시간(ms) */
+/**
+ * 흩날리는 시간, 옅어지기 전에 적어도 흩날리는 시간, 새 화면이 오지 않을 때 기다리는 시간(ms).
+ * 새 화면은 흩날림이 끝나야 나타나므로 BLOW_MIN_MS가 곧 기다리는 시간이다. 340에서는 폰에서 느리다는 말을 들었다.
+ */
 const BLOW_MS = 520;
-const BLOW_MIN_MS = 340;
+const BLOW_MIN_MS = 220;
 const BLOW_HOLD_MS = 2600;
 /** 흩날린 별이 옅어져 화면이 비는 시간(ms) */
 const BLOW_FADE_MS = 240;

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
 
+import { PLATE_INKS } from '@/common/lib/ink';
 import { Display } from '@/common/ui/Display';
 import { OpenMark } from '@/common/ui/OpenMark';
 import { PlateLabel } from '@/common/ui/PlateLabel';
@@ -28,6 +29,7 @@ export function Curriculum() {
     <section
       id={CURRICULUM_ID}
       data-plate="curriculum"
+      data-ink={PLATE_INKS.curriculum}
       data-plate-label={CURRICULUM_TITLE}
       className="relative flex min-h-screen-now snap-start snap-always flex-col overflow-hidden px-[5cqw] pt-[8.5svh] pb-[4.5svh] wide:flex-row wide:justify-between wide:px-[2.5cqw] wide:pt-[15svh] wide:pb-[8svh] short:pb-[2.5svh]"
     >
@@ -39,7 +41,11 @@ export function Curriculum() {
       {TRACKS.map((track, index) => {
         const windows = PRINT_WINDOWS[index] ?? PRINT_WINDOWS[0];
         return (
-          <div key={track.id} className="last:mt-auto last:text-right wide:w-[27cqw] wide:last:mt-0 wide:last:self-end">
+          <div
+            key={track.id}
+
+            className="last:mt-auto last:text-right wide:w-[27cqw] wide:last:mt-0 wide:last:self-end"
+          >
             <Display
               as="h3"
               id={`${track.id}-title`}
