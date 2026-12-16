@@ -152,7 +152,7 @@
   /*
    * 별색 잉크를 거는 자리(common/lib/ink.ts). 판(section[data-plate])이나 페이지의 맨 바깥 상자에 붙인다.
    * 그 안의 버튼 바탕(accent)과 큰 글자의 망점 그림자(--halftone)가 이 색을 쓰고, 점 그림도 같은 표시를 읽는다(dot-field/lib/inks.ts).
-   * mix는 첫 화면이다. 점 그림에 별색 다섯을 고루 섞고, 글자 그림자와 버튼은 무채색으로 둔다.
+   * mix는 하위 페이지 푸터처럼 별색을 하나로 정하지 않는 자리다. 글자 그림자와 버튼은 무채색으로 둔다.
    */
   [data-ink='green'] {
     --color-accent: var(--color-spot-green);
@@ -388,6 +388,15 @@
 
 [data-ink] .halftone * {
   color: transparent;
+}
+
+/*
+ * 첫 화면(ALpha·OMega)에서 흐리게 뒤따르는 나머지 글자(pha·ega)에는 망점 그림자를 찍지 않는다.
+ * 30% 흰 글자 뒤에 불투명 별색 망점이 겹치면 pha·ega가 도드라져 AL·OM 위계가 무너진다.
+ * 두 단어 모두 왼쪽 기준(AL·OM이 앞)이라 display: none으로 빼도 AL·OM의 망점 자리가 어긋나지 않는다.
+ */
+[data-plate='hero'] .halftone .hero-rest {
+  display: none;
 }
 
 /*

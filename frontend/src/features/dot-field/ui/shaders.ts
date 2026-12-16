@@ -34,6 +34,7 @@ uniform vec3 u_palette[5];  // 섞을 때 쓰는 별색 다섯 (SPOT_INKS 순서
 
 out float v_half;           // 점 한 변의 절반 (장치 px)
 out float v_extent;         // 점 스프라이트 한 변 (장치 px)
+out float v_fade;           // 점의 밝기 0..1. 흘러가며 사라지는 점(불꽃, 불티)만 1보다 작다
 out vec3 v_color;           // 점의 색 (0..1)
 
 // 점 번호마다 정해진 0..1 값. lib/inks.ts의 inkRoll과 같은 계산이다.
@@ -61,8 +62,9 @@ float smoother(float t) {
 }
 
 // 다 모인 형상이 제자리에서 보이는 움직임. p를 옮긴 자리를 돌려주고, scale에 점 크기 배율을 적는다.
-vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale) {
+vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale, out float fade) {
   scale = 1.0;
+  fade = 1.0;
   if (m.x < 0.5) {
     return p;
   }
@@ -84,8 +86,12 @@ vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale
   }
   if (m.x < 2.5) {
     // 흐르기: 제자리에서 (y, z)만큼 흘러가며 옅어지고 처음으로 돌아온다.
+    // 크기만 줄이면 1~2px 점은 거의 끝까지 밝게 보이다가 한 번에 꺼지고, 다시 나올 때도 튀어나온다.
+    // 그래서 밝기(fade)로 천천히 사라지고 천천히 나타나게 하고, 크기는 꼬리처럼 조금만 줄인다.
     float f = fract(u_time * m.w + phase * 0.15915494);
-    scale = mix(1.0, smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 1.0, f)), u_motion);
+    float glow = smoothstep(0.0, 0.25, f) * (1.0 - smoothstep(0.3, 0.95, f));
+    fade = mix(1.0, glow * glow, u_motion);
+    scale = mix(1.0, 1.0 - 0.45 * f, u_motion);
     return p + m.yz * f * u_motion;
   }
   if (m.x < 3.5) {
@@ -125,8 +131,10 @@ void main() {
 
   float fromScale;
   float toScale;
-  from = moved(from, a_fromMotion, u_centerFrom, u_frameFrom, phase, fromScale);
-  vec2 to = moved(a_to, a_toMotion, u_centerTo, u_frameTo, phase, toScale);
+  float fromFade;
+  float toFade;
+  from = moved(from, a_fromMotion, u_centerFrom, u_frameFrom, phase, fromScale, fromFade);
+  vec2 to = moved(a_to, a_toMotion, u_centerTo, u_frameTo, phase, toScale, toFade);
 
   float e = smoother(clamp((u_t - delay * 0.3) / 0.7, 0.0, 1.0));
   vec2 d = to - from;
@@ -170,6 +178,7 @@ void main() {
   v_half = device * 0.5;
   v_extent = device + 2.0;
   gl_PointSize = v_extent;
+  v_fade = mix(mix(fromFade, toFade, e), 1.0, field);
 }
 `;
 
@@ -182,13 +191,14 @@ precision mediump float;
 
 in float v_half;
 in float v_extent;
+in float v_fade;
 in vec3 v_color;
 out vec4 outColor;
 
 void main() {
   vec2 offset = abs((gl_PointCoord - 0.5) * v_extent);
   vec2 cover = clamp(vec2(v_half + 0.5) - offset, 0.0, 1.0);
-  float a = cover.x * cover.y;
+  float a = cover.x * cover.y * v_fade;
   outColor = vec4(v_color * a, a);
 }
 `;

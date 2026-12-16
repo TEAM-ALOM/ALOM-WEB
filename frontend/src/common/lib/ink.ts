@@ -7,12 +7,13 @@ export const SPOT_INKS = ['green', 'pink', 'blue', 'yellow', 'orange'] as const;
 
 export type SpotInk = (typeof SPOT_INKS)[number];
 
-/** mix는 첫 화면: 점 그림에 별색 다섯을 고루 섞고, 글자 그림자와 버튼은 무채색이다. */
+/** mix는 별색을 하나로 정하지 않는 자리(하위 페이지 푸터 등): 글자 그림자는 회색이고, 점 그림에 쓰면 별색 다섯을 고루 섞는다. */
 export type Ink = SpotInk | 'mix';
 
 /** 홈 판의 별색. 판 순서와 같다(첫 화면 → 커리큘럼 → 활동 넷 → 후기 → 지원 → 끝). */
 export const PLATE_INKS = {
-  hero: 'mix',
+  // 첫 화면은 인접 판(커리큘럼의 초록)과 겹치지 않고 검정 위에서 가장 밝아 엠블럼이 어두워지지 않는 노랑을 쓴다.
+  hero: 'yellow',
   curriculum: 'green',
   /** 아롬다롬, 데모데이, MT, 소모임 순서 */
   activities: ['pink', 'blue', 'yellow', 'orange'],

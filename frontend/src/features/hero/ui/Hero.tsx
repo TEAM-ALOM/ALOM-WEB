@@ -6,7 +6,8 @@ import { Lines } from '@/common/ui/Lines';
 import { HERO_CONTENT } from '../lib/content';
 
 // AL과 OM이 먼저 읽혀 ALOM으로 이어지도록, 나머지 글자(pha, ega)는 흐리게 두고 조금 늦게 찍는다.
-const REST = 'print-fade-load text-ink/30 [--print-delay:900ms]';
+// hero-rest는 망점 그림자(.halftone) 안에서 감춰져 AL·OM에만 별색 망점이 찍히게 한다(globals.css).
+const REST = 'hero-rest print-fade-load text-ink/30 [--print-delay:900ms]';
 
 export function Hero() {
   const { alpha, omega, organization, tagline } = HERO_CONTENT;
@@ -42,9 +43,10 @@ export function Hero() {
         <p className="text-[19px] leading-[1.35] font-semibold wide:text-2xl">
           <Lines lines={tagline} />
         </p>
+        {/* 첫 화면은 제목 망점과 엠블럼에 별색이 크게 들어가므로 버튼은 흰 바탕(bg-ink)으로 눌러 둔다. */}
         <a
           href={`#${APPLY_ID}`}
-          className="inline-block shrink-0 bg-accent px-4 py-2.5 text-sm font-semibold text-paper wide:mt-5 wide:text-base"
+          className="inline-block shrink-0 bg-ink px-4 py-2.5 text-sm font-semibold text-paper wide:mt-5 wide:text-base"
         >
           {isRecruiting(RECRUIT) ? '지금 지원하기' : '모집 안내'}
         </a>
