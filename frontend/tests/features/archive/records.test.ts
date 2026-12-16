@@ -7,7 +7,6 @@ import {
   activityGroups,
   firstImage,
   firstParagraph,
-  imageCount,
   neighborsOf,
   photosOf,
   summaryOf,
@@ -73,7 +72,7 @@ describe('옮겨 온 기록', () => {
       { type: 'image', src: '/d.webp', width: 10, height: 10 },
     ];
     expect(firstImage(blocks)?.src).toBe('/a.webp');
-    expect(imageCount(blocks)).toBe(4);
+    expect(photosOf(blocks)).toHaveLength(4);
     expect(firstParagraph(blocks)).toBe('첫 문장');
     expect(
       segmentsOf(blocks).map((segment) =>
