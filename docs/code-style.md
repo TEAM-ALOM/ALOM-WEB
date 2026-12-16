@@ -150,7 +150,7 @@ Prettier 설정(`prettier.config.mjs`)은 이렇다.
   <p className="text-[19px] leading-[1.35] font-semibold wide:text-2xl">
   ```
 
-- **색과 큰 글자 크기는 정해 둔 이름을 쓴다.** 색은 `paper`, `ink`, `dim`, `rule`. 큰 글자는 `text-hero`, `text-act` 같은 이름이고 값은 `src/common/styles/globals.css`의 `@theme`에 있다. 색 코드(`#fff`)를 컴포넌트에 직접 쓰지 않는다.
+- **색과 큰 글자 크기는 정해 둔 이름을 쓴다.** 색은 `paper`, `ink`, `dim`, `rule`과 별색 `accent`. 큰 글자는 `text-hero`, `text-act` 같은 이름이고 값은 `src/common/styles/globals.css`의 `@theme`에 있다. 색 코드(`#fff`)를 컴포넌트에 직접 쓰지 않는다.
 - **클래스 이름은 끊어서 조립하지 않는다.** Tailwind는 파일에 적힌 글자를 그대로 읽어 CSS를 만든다. 조각을 이어 붙여 만든 이름은 읽지 못해서 스타일이 빠진다. 경우마다 온전한 이름을 적어 두고 고른다.
 
   ```tsx

@@ -36,9 +36,11 @@ describe('MenuDialog 닫기', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     render(<SiteNav />);
     const dialog = document.querySelector('dialog') as HTMLDialogElement;
-    dialog.close = vi.fn(() => dialog.removeAttribute('open'));
+    // 메서드(dialog.close)를 그대로 expect에 넘기면 lint(unbound-method)가 막으므로, 가짜 함수를 따로 들고 있는다.
+    const close = vi.fn(() => dialog.removeAttribute('open'));
+    dialog.close = close;
     dialog.setAttribute('open', '');
-    return dialog;
+    return { dialog, close };
   };
   afterEach(() => {
     vi.useRealTimers();
@@ -46,41 +48,41 @@ describe('MenuDialog 닫기', () => {
   });
 
   it('닫기를 누르면 바로 닫지 않고 옅어진 뒤에 닫는다', () => {
-    const dialog = setup();
+    const { dialog, close } = setup();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기', hidden: true }));
     expect(dialog.hasAttribute('data-closing')).toBe(true);
-    expect(dialog.close).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(200);
-    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
     expect(dialog.hasAttribute('data-closing')).toBe(false);
   });
 
   it('Esc도 같은 길로 닫는다', () => {
-    const dialog = setup();
+    const { dialog, close } = setup();
 
     const cancel = new Event('cancel', { cancelable: true });
     dialog.dispatchEvent(cancel);
     expect(cancel.defaultPrevented).toBe(true);
     expect(dialog.hasAttribute('data-closing')).toBe(true);
     vi.advanceTimersByTime(200);
-    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('링크를 누르면 바로 닫는다(옅어지는 메뉴가 페이지 전환에 찍히지 않게)', () => {
-    const dialog = setup();
+    const { dialog, close } = setup();
 
     fireEvent.click(within(dialog).getByRole('link', { name: '아카이브', hidden: true }));
-    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
     expect(dialog.hasAttribute('data-closing')).toBe(false);
   });
 
   it('움직임 줄이기 설정이면 바로 닫는다', () => {
-    const dialog = setup();
+    const { dialog, close } = setup();
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기', hidden: true }));
-    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

@@ -28,17 +28,43 @@ uniform vec2 u_centerTo;    // 판 i+1의 도는 틀
 uniform vec3 u_frameTo;
 uniform vec2 u_viewport;    // CSS px
 uniform float u_dpr;
+uniform vec4 u_inkFrom;     // 판 i의 별색: rgb, w 칠하는 방식(0 없음, 1 별색 하나, 2 다섯을 섞기). lib/inks.ts
+uniform vec4 u_inkTo;       // 판 i+1의 별색
+uniform vec3 u_palette[5];  // 섞을 때 쓰는 별색 다섯 (SPOT_INKS 순서)
 
 out float v_half;           // 점 한 변의 절반 (장치 px)
 out float v_extent;         // 점 스프라이트 한 변 (장치 px)
+out float v_fade;           // 점의 밝기 0..1. 흘러가며 사라지는 점(불꽃, 불티)만 1보다 작다
+out vec3 v_color;           // 점의 색 (0..1)
+
+// 점 번호마다 정해진 0..1 값. lib/inks.ts의 inkRoll과 같은 계산이다.
+float ink_roll(int index) {
+  uint h = uint(index) * 2654435761u;
+  h ^= h >> 15u;
+  h *= 2246822519u;
+  h ^= h >> 13u;
+  return float(h & 65535u) / 65536.0;
+}
+
+// 이 점이 이 판에서 받는 색. 절반(roll < 0.5)만 별색이고 나머지는 흰색이다.
+vec3 ink_color(vec4 ink, float roll) {
+  if (ink.w < 0.5 || roll >= 0.5) {
+    return vec3(1.0);
+  }
+  if (ink.w < 1.5) {
+    return ink.rgb;
+  }
+  return u_palette[min(int(roll * 10.0), 4)];
+}
 
 float smoother(float t) {
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 
 // 다 모인 형상이 제자리에서 보이는 움직임. p를 옮긴 자리를 돌려주고, scale에 점 크기 배율을 적는다.
-vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale) {
+vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale, out float fade) {
   scale = 1.0;
+  fade = 1.0;
   if (m.x < 0.5) {
     return p;
   }
@@ -60,8 +86,12 @@ vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale
   }
   if (m.x < 2.5) {
     // 흐르기: 제자리에서 (y, z)만큼 흘러가며 옅어지고 처음으로 돌아온다.
+    // 크기만 줄이면 1~2px 점은 거의 끝까지 밝게 보이다가 한 번에 꺼지고, 다시 나올 때도 튀어나온다.
+    // 그래서 밝기(fade)로 천천히 사라지고 천천히 나타나게 하고, 크기는 꼬리처럼 조금만 줄인다.
     float f = fract(u_time * m.w + phase * 0.15915494);
-    scale = mix(1.0, smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.5, 1.0, f)), u_motion);
+    float glow = smoothstep(0.0, 0.25, f) * (1.0 - smoothstep(0.3, 0.95, f));
+    fade = mix(1.0, glow * glow, u_motion);
+    scale = mix(1.0, 1.0 - 0.45 * f, u_motion);
     return p + m.yz * f * u_motion;
   }
   if (m.x < 3.5) {
@@ -101,8 +131,10 @@ void main() {
 
   float fromScale;
   float toScale;
-  from = moved(from, a_fromMotion, u_centerFrom, u_frameFrom, phase, fromScale);
-  vec2 to = moved(a_to, a_toMotion, u_centerTo, u_frameTo, phase, toScale);
+  float fromFade;
+  float toFade;
+  from = moved(from, a_fromMotion, u_centerFrom, u_frameFrom, phase, fromScale, fromFade);
+  vec2 to = moved(a_to, a_toMotion, u_centerTo, u_frameTo, phase, toScale, toFade);
 
   float e = smoother(clamp((u_t - delay * 0.3) / 0.7, 0.0, 1.0));
   vec2 d = to - from;
@@ -112,6 +144,13 @@ void main() {
   vec2 p = from + d * e + vec2(-d.y * bend * 0.35, d.x * bend);
   p.y -= u_scroll * (1.0 - field);
   size *= mix(mix(u_dotScale.x * fromScale, u_dotScale.y * toScale, e), 1.0, field);
+
+  // 별색: 형상의 점 절반이 판의 별색으로 찍히고, 판 사이를 흘러가는 동안 다음 판의 색으로 바뀐다. 배경 별은 흰색이다.
+  // 색 점은 검정 위에서 같은 크기의 흰 점보다 어둡게 읽혀서 조금 크게 찍는다.
+  float roll = ink_roll(gl_VertexID);
+  float inked = step(roll, 0.4999) * mix(step(0.5, u_inkFrom.w), step(0.5, u_inkTo.w), e) * (1.0 - field);
+  v_color = mix(mix(ink_color(u_inkFrom, roll), ink_color(u_inkTo, roll), e), vec3(1.0), field);
+  size *= 1.0 + 0.2 * inked;
 
   // 첫 등장: 점마다 제자리 둘레의 흩어진 자리에서 작은 먼지로 나타나, 살짝 돌면서 제자리로 모인다.
   // 한 점에서 퍼뜨리면 점들이 줄지어 달려 선으로 보이고, 화면 밖의 한 점이면 전부 그쪽에서 날아온다.
@@ -139,6 +178,7 @@ void main() {
   v_half = device * 0.5;
   v_extent = device + 2.0;
   gl_PointSize = v_extent;
+  v_fade = mix(mix(fromFade, toFade, e), 1.0, field);
 }
 `;
 
@@ -151,12 +191,14 @@ precision mediump float;
 
 in float v_half;
 in float v_extent;
+in float v_fade;
+in vec3 v_color;
 out vec4 outColor;
 
 void main() {
   vec2 offset = abs((gl_PointCoord - 0.5) * v_extent);
   vec2 cover = clamp(vec2(v_half + 0.5) - offset, 0.0, 1.0);
-  float a = cover.x * cover.y;
-  outColor = vec4(a, a, a, a);
+  float a = cover.x * cover.y * v_fade;
+  outColor = vec4(v_color * a, a);
 }
 `;
