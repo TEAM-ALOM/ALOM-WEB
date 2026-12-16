@@ -275,14 +275,15 @@ describe('NoticeView', () => {
 | `font-medium`, `font-semibold` | 글자 굵기 |
 | `leading-[1.6]` | 줄 간격 |
 | `text-ink`, `text-dim` | 글자색: 기본 / 옅게 |
-| `bg-ink text-paper` | 흰 바탕에 검은 글자(버튼) |
+| `bg-accent text-paper` | 별색 바탕에 검은 글자(버튼). 별색이 없는 페이지에서는 흰 바탕 |
 | `border-t border-rule` | 위쪽에 가는 줄 |
 | `flex`, `grid`, `gap-x-6` | 옆으로 나란히 놓기와 그 사이 간격 |
 | `wide:...` | 넓은 화면(900px 이상)에서만 적용. `text-[15px] wide:text-[17px]` = 폰에서 15, 넓은 화면에서 17 |
 | `mt-[6svh]`, `px-[5cqw]` | 화면 높이의 6%, 본문 폭의 5% |
 | `hidden wide:block` | 폰에서는 숨기고 넓은 화면에서만 보인다 |
 
-- 색은 `paper`(바탕), `ink`(글자), `dim`(옅은 글자), `rule`(가는 줄) 넷만 쓴다. 새 색을 만들지 않는다.
+- 색은 `paper`(바탕), `ink`(글자), `dim`(옅은 글자), `rule`(가는 줄) 넷과 별색 `accent`만 쓴다. 새 색을 만들지 않는다.
+- 별색은 판이나 페이지마다 다르다. 어느 판·페이지에 어느 색을 쓸지는 `src/common/lib/ink.ts`에서 바꾼다. 색 값 자체는 `globals.css`의 `--color-spot-*`에 있다.
 - 클래스의 순서는 맞추지 않아도 된다. `npm run format`이 정렬한다.
 - 폰 화면부터 만들고 `wide:`로 넓은 화면을 덧붙인다. 브라우저의 개발자 도구(F12)에서 폰 크기로 바꿔 가며 본다.
 

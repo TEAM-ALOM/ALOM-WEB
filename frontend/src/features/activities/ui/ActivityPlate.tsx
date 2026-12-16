@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+import { PLATE_INKS } from '@/common/lib/ink';
 import { Display } from '@/common/ui/Display';
 import { OpenMark } from '@/common/ui/OpenMark';
 
@@ -33,6 +34,7 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
     <section
       id={activity.id}
       data-plate={`activity-${index + 1}`}
+      data-ink={PLATE_INKS.activities[index]}
       data-plate-label={activity.label}
       className="relative min-h-screen-now snap-start snap-always overflow-hidden"
     >

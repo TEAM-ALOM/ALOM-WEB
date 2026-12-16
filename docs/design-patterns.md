@@ -156,6 +156,7 @@ export function DotFieldLazy() {
 | `data-plate` | 홈의 각 판(`<section>`) | 판 넘기기, 점 그림 | 여기가 판 하나다 |
 | `data-plate-label` | 이름표가 있는 판(활동, 지원 등) | 위쪽 이름표(`PlateLabelBar`) | 이 판의 이름 |
 | `data-dot-room` | 그림 자리를 비워 둔 판 | 점 그림 | 그림을 이 자리의 가운데에 놓아라 |
+| `data-ink` | 별색을 건 판이나 페이지(`common/lib/ink.ts`) | 버튼과 큰 글자 그림자(CSS), 점 그림 | 이 안은 이 별색으로 찍어라 |
 | `data-print-scope` | 판이 아닌 구역(푸터) | CSS | 글자가 찍히는 기준 구역 |
 
 **왜**: 판은 서버에서 만들어지는 HTML이고, 점 그림과 판 넘기기는 브라우저에서 도는 코드다. 서로 불러오게 하면 판을 만드는 기능마다 점 그림을 알아야 한다. 표시만 약속해 두면 새 판을 만들 때 `data-plate`를 붙이는 것으로 끝난다.

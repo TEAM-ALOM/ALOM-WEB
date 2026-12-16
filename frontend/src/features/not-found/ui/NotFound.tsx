@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { PAGE_INKS } from '@/common/lib/ink';
 import { OpenMark } from '@/common/ui/OpenMark';
 import { NotFoundMark } from '@/features/dot-field/ui/EmblemStill';
 
@@ -11,7 +12,10 @@ import { NOT_FOUND } from '../lib/content';
  */
 export function NotFound() {
   return (
-    <section className="flex min-h-[78svh] flex-col justify-center px-[5cqw] pt-[16svh] pb-[4svh] wide:px-[2.5cqw]">
+    <section
+      data-ink={PAGE_INKS.notFound}
+      className="flex min-h-[78svh] flex-col justify-center px-[5cqw] pt-[16svh] pb-[4svh] wide:px-[2.5cqw]"
+    >
       <h1 className="-ml-[1cqw]">
         <span className="sr-only">{NOT_FOUND.title}</span>
         <NotFoundMark className="w-full wide:w-[58cqw]" />
@@ -21,7 +25,7 @@ export function NotFound() {
         <p className="mt-2 max-w-[26em] text-[15px] leading-[1.6] text-dim wide:text-[17px]">{NOT_FOUND.detail}</p>
         <Link
           href={NOT_FOUND.home.href}
-          className="mt-6 inline-block bg-ink px-4 py-2.5 text-sm font-semibold text-paper wide:text-base"
+          className="mt-6 inline-block bg-accent px-4 py-2.5 text-sm font-semibold text-paper wide:text-base"
         >
           {NOT_FOUND.home.label}
         </Link>
