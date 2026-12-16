@@ -10,7 +10,7 @@ export interface Faq {
   link?: { label: string; href: string };
 }
 
-export interface FaqGroup {
+interface FaqGroup {
   id: string;
   label: string;
   items: readonly Faq[];

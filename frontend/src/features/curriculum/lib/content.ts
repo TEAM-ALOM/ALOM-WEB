@@ -3,12 +3,12 @@ import { TITLE_SHARE } from '@/common/lib/transitions';
 import type { ClassGroup, ClassInfo } from './classes';
 import { CLASSES, GROUP_LABEL, TRACK_OF_GROUP } from './classes';
 
-export interface TrackCourse {
+interface TrackCourse {
   slug: string;
   name: string;
 }
 
-export interface Track {
+interface Track {
   id: 'junior' | 'senior';
   name: string;
   description: string;

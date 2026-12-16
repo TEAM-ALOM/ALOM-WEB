@@ -13,7 +13,7 @@ import { HERO_SPARKLES } from './shapes';
  * 판이 그림 자리를 따로 알려 주면(PlateRect.room) cy 대신 그 자리의 한가운데에 놓인다.
  * dot은 점 크기의 배율(기본 1)이다. 좁은 자리에 점이 몰려 하얗게 뭉치는 형상은 점을 잘게 한다.
  */
-export interface Placement {
+interface Placement {
   cx: number;
   cy: number;
   w: number;
@@ -41,7 +41,7 @@ const ROOM_FILL = 0.92;
  * 판 위에서 형상의 가운데(문서 기준 CSS px)와 크기(px).
  * 판이 자리를 알려 주면 그 한가운데에 놓고, 자리 높이를 넘지 않게 줄인다.
  */
-export function spotOf(placement: Placement, plate: PlateRect): { x: number; y: number; size: number } {
+function spotOf(placement: Placement, plate: PlateRect): { x: number; y: number; size: number } {
   const x = placement.cx * plate.width;
   const size = placement.w * plate.width;
   if (!plate.room) {

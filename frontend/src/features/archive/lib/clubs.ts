@@ -2,7 +2,7 @@
 // 이름과 하는 일은 노션의 모임 설명을 그대로 줄였고, 연도는 그 해 데이터베이스에 올라 있던 것만 적었다.
 // 소모임장·참여자 이름과 카톡방 주소는 옮기지 않는다.
 
-export interface Club {
+interface Club {
   name: string;
   /** 무엇을 하는 모임인지 한두 낱말 */
   what: string;

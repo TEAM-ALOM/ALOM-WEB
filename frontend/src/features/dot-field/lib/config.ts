@@ -3,7 +3,7 @@
 export type Viewport = 'mobile' | 'desktop';
 
 /** 이 폭 이상이면 데스크톱 배치다. globals.css의 --breakpoint-wide와 같아야 한다. */
-export const WIDE_MIN_WIDTH = 900;
+const WIDE_MIN_WIDTH = 900;
 
 export const viewportFor = (width: number): Viewport => (width >= WIDE_MIN_WIDTH ? 'desktop' : 'mobile');
 

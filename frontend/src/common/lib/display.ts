@@ -2,7 +2,7 @@
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 /** 캔버스 해상도 배율의 상한. 3배 화면에서 그대로 그리면 픽셀이 2.25배 늘어나는데 점 그림에서는 차이가 보이지 않는다. */
-export const MAX_DPR = 2;
+const MAX_DPR = 2;
 
 /** 캔버스를 그릴 때 쓰는 해상도 배율 */
 export const pixelRatio = (): number => Math.min(window.devicePixelRatio || 1, MAX_DPR);

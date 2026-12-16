@@ -24,7 +24,7 @@ export interface ActivityLink {
   href: string;
 }
 
-export interface ActivityRecord extends ActivityLink {
+interface ActivityRecord extends ActivityLink {
   /** 이름 옆에 흐리게 붙는 덧말 */
   note?: string;
 }

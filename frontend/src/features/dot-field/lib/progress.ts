@@ -2,7 +2,7 @@ import { clamp01 } from '@/common/lib/math';
 
 import { FLOW_SPAN, FLOW_START } from './config';
 
-export interface Flow {
+interface Flow {
   /** 흐름의 출발 판 번호. 도착 판은 from + 1이다. */
   from: number;
   /** 0이면 from 판 모양, 1이면 from + 1 판 모양. */

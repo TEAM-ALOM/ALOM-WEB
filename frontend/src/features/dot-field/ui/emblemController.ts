@@ -11,7 +11,7 @@ import { createDotRenderer } from './renderer';
 
 const LOG_PREFIX = '엠블럼 캔버스:';
 
-export interface EmblemController {
+interface EmblemController {
   stop: () => void;
 }
 

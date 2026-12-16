@@ -19,7 +19,7 @@ export const ACTIVITY_GROUPS: readonly ActivityGroupInfo[] = [
   { id: 'club', label: '동아리 운영', blurb: '정기모임과 강의, 동아리방, 기록 관리처럼 매주 이어지는 일이에요.' },
 ];
 
-export interface RecordNote {
+interface RecordNote {
   /** 목록 카드와 상세 머리에 쓰는 한두 줄 소개 */
   summary: string;
   /** 활동만 있다 */
