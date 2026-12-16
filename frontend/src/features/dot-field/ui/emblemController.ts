@@ -5,6 +5,7 @@ import { buildAttributes } from '../lib/attributes';
 import type { EmblemName } from '../lib/config';
 import { EMBLEM_INTRO_DURATION_MS, EMBLEM_SEED, EMBLEM_SETTINGS, SETTINGS, viewportFor } from '../lib/config';
 import { layoutEmblem } from '../lib/emblems';
+import { readDotInk } from './readInk';
 import type { DotRenderer } from './renderer';
 import { createDotRenderer } from './renderer';
 
@@ -39,6 +40,8 @@ export function startEmblem(canvas: HTMLCanvasElement, name: EmblemName, onUnava
   }
 
   const motionQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  // 반 페이지에 걸린 별색. 그림 하나에 판 둘(같은 형상)을 쓰므로 둘 다 같은 색이다.
+  const ink = readDotInk(canvas);
   const startedAt = performance.now();
 
   let stopped = false;
@@ -105,6 +108,7 @@ export function startEmblem(canvas: HTMLCanvasElement, name: EmblemName, onUnava
       amplitude: calm ? 0 : settings.amplitude,
       wander: calm ? 0 : settings.wander,
       sparkles: calm ? [] : layout.sparkles,
+      inks: [ink, ink],
     });
   }
 

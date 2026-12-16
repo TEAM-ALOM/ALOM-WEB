@@ -37,7 +37,7 @@ export function RecordPager({ slug }: { slug: string }) {
       <p className="mt-[6svh]">
         <Link
           href="/archive"
-          className="inline-block bg-ink px-5 py-3 text-[15px] font-semibold text-paper wide:text-base"
+          className="inline-block bg-accent px-5 py-3 text-[15px] font-semibold text-paper wide:text-base"
         >
           아카이브 전체 보기
         </Link>

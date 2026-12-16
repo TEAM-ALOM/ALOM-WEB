@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { PLATE_INKS } from '@/common/lib/ink';
+import { Halftone } from '@/common/ui/Halftone';
 import { Lines } from '@/common/ui/Lines';
 
 import type { FooterColumn } from '../lib/content';
@@ -63,7 +65,7 @@ function Copyright({ className }: { className: string }) {
  * 하위 페이지에서는 판이 아니라서 스냅하지 않고 위에 가는 줄로 본문과 나눈다. 글자가 찍히는 기준만 건다(data-print-scope).
  */
 export function SiteFooter({ plate = false }: { plate?: boolean }) {
-  const scope = plate ? { 'data-plate': 'end' } : { 'data-print-scope': '' };
+  const scope = plate ? { 'data-plate': 'end', 'data-ink': PLATE_INKS.end } : { 'data-print-scope': '' };
   // 판은 화면 높이의 절반쯤 들어왔을 때 찍히고, 낮은 푸터는 들어오자마자 찍힌다(끝까지 내려도 판만큼 들어오지 않는다).
   const fade = plate ? '[--print-from:0.5] [--print-to:0.72]' : '[--print-from:0.06] [--print-to:0.24]';
   const wipe = plate ? '[--print-from:0.58] [--print-to:0.8]' : '[--print-from:0.1] [--print-to:0.34]';
@@ -111,11 +113,17 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
           <Copyright className="col-span-2 mt-3 wide:hidden" />
         </div>
       </footer>
+      {/*
+        홈에서는 마지막 판의 별색이 그림자를 찍는다. 하위 페이지에서는 판이 아니라 별색이 없어서 회색 망점을 건다(밋밋해지지 않게).
+        하위 페이지에서는 그림자 아랫줄이 푸터 밖으로 잘리지 않게 아래를 조금 띄운다. 홈은 화면 아래 끝에 걸치는 것이 의도라 그대로 둔다.
+      */}
       <p
         aria-hidden="true"
-        className={`print-wipe mt-[4svh] mb-[1svh] text-center font-latin text-closing leading-display font-extrabold tracking-closing text-ink wide:mt-[5svh] ${wipe}`}
+        data-ink={plate ? undefined : 'mix'}
+        className={`print-wipe relative isolate mt-[4svh] mb-[1svh] text-center font-latin text-closing leading-display font-extrabold tracking-closing text-ink wide:mt-[5svh] ${wipe} ${plate ? '' : 'pb-[0.06em]'}`}
       >
         ALOM
+        <Halftone>ALOM</Halftone>
       </p>
     </section>
   );
