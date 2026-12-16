@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ViewTransition } from 'react';
 
+import { PAGE_INKS } from '@/common/lib/ink';
 import { RECRUIT } from '@/common/lib/recruit';
 import { Display } from '@/common/ui/Display';
 import { TopBand } from '@/common/ui/TopBand';
@@ -18,6 +19,7 @@ import {
   CURRICULUM_PAGE_TITLE,
   curriculumLede,
 } from '../lib/content';
+import { GROUP_INKS } from '../lib/inks';
 
 /** 반 하나. 위에 그 반의 점 그림, 아래에 이름과 한 줄 소개. 카드 전체가 상세로 가는 링크다. */
 function ClassCard({ info }: { info: ClassInfo }) {
@@ -44,7 +46,10 @@ function ClassCard({ info }: { info: ClassInfo }) {
 /** 커리큘럼 모음: 세 묶음마다 왼쪽에 묶음 이름, 오른쪽에 점 그림이 달린 반 카드. 아카이브 목록과 같은 짜임이다. */
 export function CurriculumIndex() {
   return (
-    <section className="relative px-[5cqw] pt-[16svh] pb-[4svh] wide:px-[2.5cqw] wide:pt-[20svh]">
+    <section
+      data-ink={PAGE_INKS.curriculum}
+      className="relative px-[5cqw] pt-[16svh] pb-[4svh] wide:px-[2.5cqw] wide:pt-[20svh]"
+    >
       <TopBand />
       <header>
         <Display as="h1" korean className="print-wipe-load block text-page [--print-delay:160ms] wide:text-page-wide">
@@ -65,6 +70,7 @@ export function CurriculumIndex() {
             <section
               key={group.id}
               aria-labelledby={`group-${group.id}`}
+              data-ink={GROUP_INKS[group.id]}
               className="border-t border-rule pt-5 pb-[9svh] wide:grid wide:grid-cols-[18cqw_minmax(0,1fr)] wide:gap-x-[2.5cqw] wide:pt-7"
             >
               <div className="mb-2 wide:sticky wide:top-[12svh] wide:mb-0 wide:self-start">

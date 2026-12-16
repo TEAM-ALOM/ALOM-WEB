@@ -59,9 +59,14 @@ export const FIELD_SEED = 211;
  */
 export const FIELD_DRIFT = 0.05;
 
-/** 첫 등장: 준비된 뒤 이만큼 기다렸다가 이만큼 걸려 모인다. */
+/**
+ * 첫 등장: 준비된 뒤 이만큼 기다렸다가 이만큼 걸려 모인다.
+ * 첫 화면의 글자가 아직 찍히는 중이면 다 찍힐 때까지 기다린다(ui/printedAt.ts). 글자가 먼저, 점이 뒤따르는 것이 연출이다.
+ * 글자를 기다리는 것은 INTRO_WAIT_MAX_MS까지다. 그보다 늦게 끝나는 움직임은 점을 붙잡지 않는다.
+ */
 export const INTRO_DELAY_MS = 150;
 export const INTRO_DURATION_MS = 1000;
+export const INTRO_WAIT_MAX_MS = 1200;
 
 /** 판 번호 순서대로 놓이는 형상 */
 export const SHAPE_ORDER = ['logo', 'orbit', 'pair', 'rocket', 'camp', 'galaxy', 'quote', 'planet', 'star'] as const;

@@ -28,9 +28,33 @@ uniform vec2 u_centerTo;    // 판 i+1의 도는 틀
 uniform vec3 u_frameTo;
 uniform vec2 u_viewport;    // CSS px
 uniform float u_dpr;
+uniform vec4 u_inkFrom;     // 판 i의 별색: rgb, w 칠하는 방식(0 없음, 1 별색 하나, 2 다섯을 섞기). lib/inks.ts
+uniform vec4 u_inkTo;       // 판 i+1의 별색
+uniform vec3 u_palette[5];  // 섞을 때 쓰는 별색 다섯 (SPOT_INKS 순서)
 
 out float v_half;           // 점 한 변의 절반 (장치 px)
 out float v_extent;         // 점 스프라이트 한 변 (장치 px)
+out vec3 v_color;           // 점의 색 (0..1)
+
+// 점 번호마다 정해진 0..1 값. lib/inks.ts의 inkRoll과 같은 계산이다.
+float ink_roll(int index) {
+  uint h = uint(index) * 2654435761u;
+  h ^= h >> 15u;
+  h *= 2246822519u;
+  h ^= h >> 13u;
+  return float(h & 65535u) / 65536.0;
+}
+
+// 이 점이 이 판에서 받는 색. 절반(roll < 0.5)만 별색이고 나머지는 흰색이다.
+vec3 ink_color(vec4 ink, float roll) {
+  if (ink.w < 0.5 || roll >= 0.5) {
+    return vec3(1.0);
+  }
+  if (ink.w < 1.5) {
+    return ink.rgb;
+  }
+  return u_palette[min(int(roll * 10.0), 4)];
+}
 
 float smoother(float t) {
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
@@ -113,6 +137,13 @@ void main() {
   p.y -= u_scroll * (1.0 - field);
   size *= mix(mix(u_dotScale.x * fromScale, u_dotScale.y * toScale, e), 1.0, field);
 
+  // 별색: 형상의 점 절반이 판의 별색으로 찍히고, 판 사이를 흘러가는 동안 다음 판의 색으로 바뀐다. 배경 별은 흰색이다.
+  // 색 점은 검정 위에서 같은 크기의 흰 점보다 어둡게 읽혀서 조금 크게 찍는다.
+  float roll = ink_roll(gl_VertexID);
+  float inked = step(roll, 0.4999) * mix(step(0.5, u_inkFrom.w), step(0.5, u_inkTo.w), e) * (1.0 - field);
+  v_color = mix(mix(ink_color(u_inkFrom, roll), ink_color(u_inkTo, roll), e), vec3(1.0), field);
+  size *= 1.0 + 0.2 * inked;
+
   // 첫 등장: 점마다 제자리 둘레의 흩어진 자리에서 작은 먼지로 나타나, 살짝 돌면서 제자리로 모인다.
   // 한 점에서 퍼뜨리면 점들이 줄지어 달려 선으로 보이고, 화면 밖의 한 점이면 전부 그쪽에서 날아온다.
   float arrive = clamp((u_intro - delay * 0.45) / 0.55, 0.0, 1.0);
@@ -151,12 +182,13 @@ precision mediump float;
 
 in float v_half;
 in float v_extent;
+in vec3 v_color;
 out vec4 outColor;
 
 void main() {
   vec2 offset = abs((gl_PointCoord - 0.5) * v_extent);
   vec2 cover = clamp(vec2(v_half + 0.5) - offset, 0.0, 1.0);
   float a = cover.x * cover.y;
-  outColor = vec4(a, a, a, a);
+  outColor = vec4(v_color * a, a);
 }
 `;

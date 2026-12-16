@@ -7,6 +7,13 @@ import { findRecord } from '@/features/archive/lib/content';
 const NAMES = ['아롬다롬', '데모데이', 'MT', '소모임'];
 const IDS = ['arom-darom', 'demo-day', 'mt', 'small-groups'];
 const ALL_PROJECTS = '/archive#projects';
+
+/** 큰 글자 뒤의 망점 그림자(Halftone)는 같은 글자를 한 벌 더 그린다. 그것을 빼고 읽은 글자 */
+const textOf = (element: Element | null | undefined): string => {
+  const copy = element?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll('.halftone').forEach((shade) => shade.remove());
+  return copy?.textContent ?? '';
+};
 const ALL_ACTIVITIES = '/archive#activities';
 
 const RECORDS: Record<string, string[]> = {
@@ -34,7 +41,7 @@ describe('Activities', () => {
     render(<Activities />);
 
     const headings = screen.getAllByRole('heading', { level: 2 });
-    expect(headings.map((heading) => heading.textContent)).toEqual(NAMES.map((name, i) => name + visual(i)));
+    expect(headings.map((heading) => textOf(heading))).toEqual(NAMES.map((name, i) => name + visual(i)));
     NAMES.forEach((name) => expect(screen.getByRole('heading', { name })).toBeInTheDocument());
   });
 
@@ -43,8 +50,8 @@ describe('Activities', () => {
 
     const rooms = [...container.querySelectorAll('[data-dot-room]')];
     expect(rooms.map((room) => room.closest('[data-plate]')?.id)).toEqual(['demo-day']);
-    const pieces = [...container.querySelectorAll('#demo-day h2 [aria-hidden="true"] > *')];
-    expect(pieces.map((piece) => piece.textContent)).toEqual(['데모데이', '데이']);
+    const pieces = [...container.querySelectorAll('#demo-day h2 [aria-hidden="true"]:not(.halftone) > *')];
+    expect(pieces.map((piece) => textOf(piece))).toEqual(['데모데이', '데이']);
     expect(pieces[0]?.querySelector('span')).toHaveClass('wide:hidden');
     expect(pieces[1]).toHaveClass('hidden', 'wide:block');
   });

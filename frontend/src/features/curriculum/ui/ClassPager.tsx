@@ -8,7 +8,7 @@ import { classHref } from '../lib/content';
 import { ClassName } from './ClassName';
 
 // Apply 판의 버튼과 같은 모양
-const BUTTON = 'inline-block bg-ink px-5 py-3 text-[15px] font-semibold text-paper wide:text-base';
+const BUTTON = 'inline-block bg-accent px-5 py-3 text-[15px] font-semibold text-paper wide:text-base';
 
 function Neighbor({ info, label, align }: { info: ClassInfo | null; label: string; align: 'left' | 'right' }) {
   if (!info) {

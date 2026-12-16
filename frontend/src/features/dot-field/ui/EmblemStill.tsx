@@ -9,6 +9,8 @@ import { lcg } from '@/common/lib/random';
 import type { EmblemName } from '../lib/config';
 import { isEmblemName } from '../lib/config';
 import { buildEmblem, buildNotFoundMark } from '../lib/emblems';
+import { INK_MODE, INK_SHARE, inkRoll } from '../lib/inks';
+import { readDotInk } from './readInk';
 
 // 반 엠블럼과 404 화면의 표시를 그리는 가만히 있는 그림. WebGL 없이 2D 캔버스에 그려서 한 화면에 여러 장을 놓아도 가볍다.
 // 화면에 들어오면 흩어져 있던 점이 한 번 모여 그림이 되고, 그 뒤로는 다시 그리지 않는다.
@@ -48,14 +50,18 @@ function Still({ shape, seed, most = DOTS_MAX }: { shape: StillShape; seed: numb
       return undefined;
     }
     const still = window.matchMedia(REDUCED_MOTION_QUERY).matches;
-    const color = getComputedStyle(canvas).color;
+    const style = getComputedStyle(canvas);
+    const color = style.color;
+    // 별색이 걸린 페이지면 점 절반을 그 색으로 찍는다(점 캔버스와 같은 점이 고른다). 섞는 별색(mix)은 이 그림에 쓰지 않는다.
+    const spot = readDotInk(canvas).mode === INK_MODE.spot ? style.getPropertyValue('--color-accent').trim() : '';
     let width = 0;
     let height = 0;
     let count = 0;
     let unit: Float32Array = new Float32Array(0);
     /** 점마다 다른 출발 자리와 늦는 정도, 크기. 프레임마다 다시 뽑지 않게 한 번 만들어 둔다. */
     let traits: Float32Array = new Float32Array(0);
-    const buckets: number[][] = Array.from({ length: ALPHA_STEPS }, () => []);
+    /** 진하기 단계마다 흰 점 묶음, 그 뒤에 같은 수의 별색 점 묶음 */
+    const buckets: number[][] = Array.from({ length: ALPHA_STEPS * 2 }, () => []);
     let frame = 0;
     let startedAt = 0;
     /** 아직 화면에 들어온 적이 없으면 false. 들어오면 한 번 모인다. */
@@ -90,7 +96,6 @@ function Still({ shape, seed, most = DOTS_MAX }: { shape: StillShape; seed: numb
       const progress = still ? 1 : Math.min(1, (now - startedAt) / GATHER_MS);
       const size = shape === 'not-found' ? width * WIDE_FILL : Math.min(width, height) * FILL;
       context.clearRect(0, 0, width, height);
-      context.fillStyle = color;
       buckets.forEach((bucket) => (bucket.length = 0));
       for (let index = 0; index < count; index++) {
         const at = index * STRIDE;
@@ -102,12 +107,19 @@ function Still({ shape, seed, most = DOTS_MAX }: { shape: StillShape; seed: numb
         const toY = height / 2 + (unit[index * 2 + 1] ?? 0) * size;
         // 모일수록 진해진다. 진하기가 비슷한 점끼리 묶는다.
         const step = Math.min(ALPHA_STEPS - 1, Math.floor(t * ALPHA_STEPS));
-        buckets[step]?.push(fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, traits[at + 3] ?? 1);
+        const inked = spot !== '' && inkRoll(index) < INK_SHARE;
+        buckets[step + (inked ? ALPHA_STEPS : 0)]?.push(
+          fromX + (toX - fromX) * t,
+          fromY + (toY - fromY) * t,
+          traits[at + 3] ?? 1,
+        );
       }
-      buckets.forEach((bucket, step) => {
+      buckets.forEach((bucket, slot) => {
         if (bucket.length === 0) {
           return;
         }
+        const step = slot % ALPHA_STEPS;
+        context.fillStyle = slot < ALPHA_STEPS ? color : spot;
         context.globalAlpha = 0.25 + (0.65 * (step + 1)) / ALPHA_STEPS;
         // 동그라미(arc) 대신 넓이가 같은 네모를 찍는다. 점이 몇 픽셀이라 모양 차이는 거의 안 보이고,
         // 열한 장이 모이는 동안 arc가 스크롤 중 스크립트 시간의 대부분을 차지했다.

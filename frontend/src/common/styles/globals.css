@@ -1,12 +1,25 @@
 @import 'tailwindcss';
 
-/* 디자인 토큰. 컴포넌트는 여기 있는 값만 쓴다. 색은 아래 네 개뿐이라 기본 팔레트를 비운다. */
+/* 디자인 토큰. 컴포넌트는 여기 있는 값만 쓴다. 색은 아래에 정한 것뿐이라 기본 팔레트를 비운다. */
 @theme static {
   --color-*: initial;
   --color-paper: #000000;
   --color-ink: #edebe6;
   --color-dim: #8c8a85;
   --color-rule: #2b2b2b;
+  /*
+   * 별색 잉크 다섯. 인쇄물에 검정 말고 잉크 하나를 더 찍듯, 판과 페이지마다 이 중 하나를 고른다([data-ink], 아래 @layer base).
+   * 검정 바탕에서 작은 점으로 찍혀도 어둡게 가라앉지 않도록 밝은 톤이다. 컴포넌트는 이 이름을 직접 쓰지 않고 accent를 쓴다.
+   */
+  --color-spot-green: #5cff8a;
+  --color-spot-pink: #ffb8d6;
+  --color-spot-blue: #7aa7ff;
+  --color-spot-yellow: #ffd84a;
+  --color-spot-orange: #ff7442;
+  /* 그 자리에 걸린 별색. 버튼 바탕과 큰 글자 그림자가 쓴다. 별색이 없는 곳에서는 글자색과 같다. */
+  --color-accent: var(--color-ink);
+  /* 첫 화면처럼 별색을 하나로 정하지 않은 곳의 큰 글자 그림자 */
+  --color-shade: #5a5955;
 
   /* 모바일(390px)이 기준이고 900px 이상이 데스크톱 변형이다. */
   --breakpoint-wide: 900px;
@@ -134,6 +147,39 @@
      */
     text-wrap: balance;
     -webkit-font-smoothing: antialiased;
+  }
+
+  /*
+   * 별색 잉크를 거는 자리(common/lib/ink.ts). 판(section[data-plate])이나 페이지의 맨 바깥 상자에 붙인다.
+   * 그 안의 버튼 바탕(accent)과 큰 글자의 망점 그림자(--halftone)가 이 색을 쓰고, 점 그림도 같은 표시를 읽는다(dot-field/lib/inks.ts).
+   * mix는 첫 화면이다. 점 그림에 별색 다섯을 고루 섞고, 글자 그림자와 버튼은 무채색으로 둔다.
+   */
+  [data-ink='green'] {
+    --color-accent: var(--color-spot-green);
+  }
+
+  [data-ink='pink'] {
+    --color-accent: var(--color-spot-pink);
+  }
+
+  [data-ink='blue'] {
+    --color-accent: var(--color-spot-blue);
+  }
+
+  [data-ink='yellow'] {
+    --color-accent: var(--color-spot-yellow);
+  }
+
+  [data-ink='orange'] {
+    --color-accent: var(--color-spot-orange);
+  }
+
+  [data-ink] {
+    --halftone: var(--color-accent);
+  }
+
+  [data-ink='mix'] {
+    --halftone: var(--color-shade);
   }
 
   :focus-visible {
@@ -305,6 +351,43 @@
       }
     }
   }
+}
+
+/*
+ * 큰 글자 뒤의 망점 그림자(common/ui/Halftone). 같은 글자를 한 벌 더 놓고 오른쪽 아래로 조금 비켜, 글자 모양 안에만 별색 망점을 찍는다.
+ * 별색이 걸린 곳([data-ink]) 안에서만 보인다. 레이어 밖에 두는 까닭: 안쪽 글자에 붙은 색 클래스(text-ink/30 등)보다 앞서야 글자가 비친다.
+ * 망점 간격과 비킨 거리는 글자 크기(em)에 비례해서 폰과 넓은 화면에서 같은 비율로 보인다.
+ */
+.halftone {
+  display: none;
+}
+
+[data-ink] .halftone {
+  display: block;
+  position: absolute;
+  top: 0.07em;
+  left: 0.085em;
+  z-index: -1;
+  /*
+   * 글자 상자와 같은 폭이라야 줄이 똑같이 나뉜다. 큰 글자는 줄 간격이 글자보다 좁아(leading-display) 글자가 상자 밖으로 삐져나오므로,
+   * 바깥 여백만큼 칠할 자리를 넓히고 같은 만큼 되돌려 놓는다. 그러지 않으면 그림자의 아랫부분이 잘린다.
+   */
+  box-sizing: content-box;
+  width: 100%;
+  height: 100%;
+  margin: -0.3em;
+  padding: 0.3em;
+  pointer-events: none;
+  user-select: none;
+  color: transparent;
+  background-image: radial-gradient(circle, var(--halftone) 0 44%, transparent 48%);
+  background-size: 0.038em 0.038em;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+[data-ink] .halftone * {
+  color: transparent;
 }
 
 /*

@@ -1,5 +1,6 @@
 import { TopBand } from '@/common/ui/TopBand';
 import type { ClassInfo } from '@/features/curriculum/lib/classes';
+import { GROUP_INKS } from '@/features/curriculum/lib/inks';
 import { ClassHeader } from '@/features/curriculum/ui/ClassHeader';
 import { ClassPager } from '@/features/curriculum/ui/ClassPager';
 import { ClassSections } from '@/features/curriculum/ui/ClassSections';
@@ -10,7 +11,10 @@ import { SiteFooter } from '@/features/site-footer/ui/SiteFooter';
 export function ClassView({ info }: { info: ClassInfo }) {
   return (
     <>
-      <article className="relative flex min-h-svh flex-col px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pt-[20svh]">
+      <article
+        data-ink={GROUP_INKS[info.group]}
+        className="relative flex min-h-svh flex-col px-[5cqw] pt-[16svh] pb-[6svh] wide:px-[2.5cqw] wide:pt-[20svh]"
+      >
         <TopBand />
         <div className="wide:grid wide:grid-cols-[minmax(0,1fr)_30cqw] wide:gap-x-[2.5cqw]">
           <ClassHeader info={info} />
