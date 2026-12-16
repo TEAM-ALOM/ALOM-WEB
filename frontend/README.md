@@ -56,7 +56,6 @@ PR을 올리면 CI(`.github/workflows/frontend-ci.yml`)가 `format:check → lin
 | `/archive`, `/archive/[slug]` | 지난 활동·프로젝트 모음과 기록 상세 | `ArchiveView`, `RecordView` |
 | `/question` | 자주 묻는 질문 | `QuestionView` |
 | `/terms`, `/privacy` | 이용약관, 개인정보 처리방침 | `LegalView` |
-| `/login` | 운영진 로그인(검색에 올리지 않는다) | `LoginView` |
 | 없는 주소 | 404 | `NotFoundView` |
 
 `sitemap.xml`, `robots.txt`, `manifest.webmanifest`와 공유 미리보기 그림(`opengraph-image`)은 `src/app`의 같은 이름 파일이 만든다.
@@ -76,7 +75,7 @@ public/         정적 파일: archive(기록 사진), dots(밀도 지도), imag
 images/         원본 이미지
 ```
 
-기능 폴더: `hero`, `curriculum`, `activities`, `reviews`, `apply`, `site-footer`, `site-nav`(메뉴), `archive`, `question`, `login`, `legal`(약관·방침), `not-found`, `dot-field`(점 그림), `plate-scroll`(판 넘기기), `share-image`(공유 미리보기 그림).
+기능 폴더: `hero`, `curriculum`, `activities`, `reviews`, `apply`, `site-footer`, `site-nav`(메뉴), `archive`, `question`, `legal`(약관·방침), `not-found`, `dot-field`(점 그림), `plate-scroll`(판 넘기기), `share-image`(공유 미리보기 그림).
 
 ## 학기 초에 하는 일
 

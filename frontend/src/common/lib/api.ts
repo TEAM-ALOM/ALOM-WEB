@@ -1,3 +1,7 @@
+/**
+ * 백엔드(`/api/...`)를 부르는 공용 함수. 지금은 쓰는 곳이 없다(로그인 화면을 2026-12에 뺐다).
+ * 운영진 기능을 다시 붙일 때 쓰려고 남겨 둔다(docs/guide.md의 "백엔드와 이을 때").
+ */
 export class ApiError extends Error {
   readonly status: number;
 
