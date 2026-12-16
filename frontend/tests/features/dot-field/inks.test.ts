@@ -37,6 +37,7 @@ describe('dotInkOf', () => {
 
   it('mix는 다섯을 섞는다', () => {
     expect(dotInkOf('mix', '#edebe6').mode).toBe(INK_MODE.mix);
+    expect(dotInkOf('silver', '#c9ced6')).toEqual({ mode: INK_MODE.spot, rgb: parseHex('#c9ced6') });
   });
 
   it('표시가 없거나 모르는 값, 읽지 못한 색이면 칠하지 않는다', () => {

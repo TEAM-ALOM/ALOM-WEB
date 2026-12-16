@@ -16,6 +16,8 @@
   --color-spot-blue: #7aa7ff;
   --color-spot-yellow: #ffd84a;
   --color-spot-orange: #ff7442;
+  /* 첫 화면(표지)에만 쓰는 은색. 다섯 별색의 섞기에는 들어가지 않는다(common/lib/ink.ts의 COVER_INK). */
+  --color-spot-silver: #c9ced6;
   /* 그 자리에 걸린 별색. 버튼 바탕과 큰 글자 그림자가 쓴다. 별색이 없는 곳에서는 글자색과 같다. */
   --color-accent: var(--color-ink);
   /* 첫 화면처럼 별색을 하나로 정하지 않은 곳의 큰 글자 그림자 */
@@ -172,6 +174,10 @@
 
   [data-ink='orange'] {
     --color-accent: var(--color-spot-orange);
+  }
+
+  [data-ink='silver'] {
+    --color-accent: var(--color-spot-silver);
   }
 
   [data-ink] {

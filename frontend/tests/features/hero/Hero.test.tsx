@@ -8,10 +8,10 @@ import { isRecruiting, RECRUIT } from '@/common/lib/recruit';
 import { Hero } from '@/features/hero/ui/Hero';
 
 describe('Hero', () => {
-  it('첫 화면 판에 노랑 별색을 건다', () => {
+  it('첫 화면 판에 은색 잉크를 건다', () => {
     const { container } = render(<Hero />);
 
-    expect(container.querySelector('section[data-plate="hero"]')).toHaveAttribute('data-ink', 'yellow');
+    expect(container.querySelector('section[data-plate="hero"]')).toHaveAttribute('data-ink', 'silver');
   });
 
   it('첫 화면 버튼은 별색 대신 흰 바탕(bg-ink)을 쓴다', () => {

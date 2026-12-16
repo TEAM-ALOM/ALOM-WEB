@@ -1,4 +1,4 @@
-import { SPOT_INKS } from '@/common/lib/ink';
+import { PRINT_INKS, SPOT_INKS } from '@/common/lib/ink';
 
 /**
  * 점 그림의 별색. 형상의 점 절반이 그 판의 별색으로 찍히고 나머지 절반과 배경 별은 흰색이다.
@@ -52,7 +52,7 @@ export function dotInkOf(ink: string | undefined, accent: string): DotInk {
     return { mode: INK_MODE.mix, rgb: [1, 1, 1] };
   }
   const rgb = parseHex(accent);
-  if (!ink || !(SPOT_INKS as readonly string[]).includes(ink) || !rgb) {
+  if (!ink || !(PRINT_INKS as readonly string[]).includes(ink) || !rgb) {
     return NO_INK;
   }
   return { mode: INK_MODE.spot, rgb };

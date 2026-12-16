@@ -7,13 +7,22 @@ export const SPOT_INKS = ['green', 'pink', 'blue', 'yellow', 'orange'] as const;
 
 export type SpotInk = (typeof SPOT_INKS)[number];
 
+/**
+ * 첫 화면(표지)에만 쓰는 은색 잉크. 다섯 별색처럼 한 도로 찍히지만, 표지는 색을 내세우지 않고 은박처럼 차분하게 연다.
+ * 다섯 별색의 섞기(mix)에는 들어가지 않는다.
+ */
+export const COVER_INK = 'silver';
+
+/** 한 도로 찍는 잉크: 다섯 별색과 표지의 은색. 점 그림은 이 값들만 칠한다(dot-field/lib/inks.ts). */
+export const PRINT_INKS = [...SPOT_INKS, COVER_INK] as const;
+
 /** mix는 별색을 하나로 정하지 않는 자리(하위 페이지 푸터 등): 글자 그림자는 회색이고, 점 그림에 쓰면 별색 다섯을 고루 섞는다. */
-export type Ink = SpotInk | 'mix';
+export type Ink = SpotInk | typeof COVER_INK | 'mix';
 
 /** 홈 판의 별색. 판 순서와 같다(첫 화면 → 커리큘럼 → 활동 넷 → 후기 → 지원 → 끝). */
 export const PLATE_INKS = {
-  // 첫 화면은 인접 판(커리큘럼의 초록)과 겹치지 않고 검정 위에서 가장 밝아 엠블럼이 어두워지지 않는 노랑을 쓴다.
-  hero: 'yellow',
+  // 첫 화면은 은색이다. 노랑·파랑·라임 등을 견줘 봤는데, 표지가 한 색을 내세우면 다른 판과 겹치거나 튀었다.
+  hero: COVER_INK,
   curriculum: 'green',
   /** 아롬다롬, 데모데이, MT, 소모임 순서 */
   activities: ['pink', 'blue', 'yellow', 'orange'],
