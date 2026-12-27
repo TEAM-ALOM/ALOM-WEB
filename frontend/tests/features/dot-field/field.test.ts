@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry } from '@/common/lib/random';
 import { FIELD_DRIFT, SHAPE_ORDER } from '@/features/dot-field/lib/config';
 import type { FieldPlate } from '@/features/dot-field/lib/field';
-import { driftField, placeField } from '@/features/dot-field/lib/field';
+import { driftField, placeField, placeSky, skyStarCount } from '@/features/dot-field/lib/field';
 import type { PlateRect } from '@/features/dot-field/lib/placement';
 import { placeAll } from '@/features/dot-field/lib/placement';
 import type { ShapeSet } from '@/features/dot-field/lib/shapes';
@@ -55,6 +55,34 @@ describe('placeField', () => {
   });
 });
 
+describe('placeSky', () => {
+  const SKY = { width: 1440, height: 900 };
+
+  it('하늘이 어느 각도로 돌아도 화면이 비지 않고, 화면에 보이는 별의 수도 비슷하다', () => {
+    const visible = 1000;
+    const count = skyStarCount(visible, SKY);
+    const points = new Float32Array(count * 2);
+    placeSky(SKY, mulberry(9), points, 0, count);
+    [0, 0.5, 1.2, Math.PI / 2, 2.6].forEach((turn) => {
+      const quarters = [0, 0, 0, 0];
+      for (let k = 0; k < count; k++) {
+        const x = (points[k * 2] ?? 0) - SKY.width / 2;
+        const y = (points[k * 2 + 1] ?? 0) - SKY.height / 2;
+        const rx = x * Math.cos(turn) - y * Math.sin(turn);
+        const ry = x * Math.sin(turn) + y * Math.cos(turn);
+        if (Math.abs(rx) <= SKY.width / 2 && Math.abs(ry) <= SKY.height / 2) {
+          const quarter = (rx > 0 ? 1 : 0) + (ry > 0 ? 2 : 0);
+          quarters[quarter] = (quarters[quarter] ?? 0) + 1;
+        }
+      }
+      quarters.forEach((inside) => {
+        expect(inside).toBeGreaterThan(visible * 0.2);
+        expect(inside).toBeLessThan(visible * 0.3);
+      });
+    });
+  });
+});
+
 describe('driftField', () => {
   const SCREEN = { width: 1440, height: 900 };
   const REACH = 200;
@@ -63,11 +91,11 @@ describe('driftField', () => {
     const before = new Float32Array(COUNT * 2);
     placeField({ top: 0, ...SCREEN }, mulberry(seed), before, 0, COUNT);
     const after = new Float32Array(COUNT * 2);
-    driftField(before, 0, SCREEN, REACH, mulberry(seed + 1), after, 0, COUNT);
+    driftField(before, 0, REACH, mulberry(seed + 1), after, 0, COUNT);
     return { before, after };
   }
 
-  it('별마다 앞 자리에서 reach 안으로만 옮겨 가고 화면을 벗어나지 않는다', () => {
+  it('별마다 앞 자리에서 reach 안으로만 옮겨 간다', () => {
     const { before, after } = drift(5);
     let moved = 0;
     for (let k = 0; k < COUNT; k++) {
@@ -75,10 +103,6 @@ describe('driftField', () => {
       const y = after[k * 2 + 1] ?? -1;
       const distance = Math.hypot(x - (before[k * 2] ?? 0), y - (before[k * 2 + 1] ?? 0));
       expect(distance).toBeLessThanOrEqual(REACH + 1e-3);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThanOrEqual(SCREEN.width);
-      expect(y).toBeGreaterThanOrEqual(0);
-      expect(y).toBeLessThanOrEqual(SCREEN.height);
       moved += distance;
     }
     // 제자리에 머물지 않는다: 평균 이동 거리가 reach의 3분의 1을 넘는다.
@@ -99,14 +123,13 @@ describe('placeAll의 배경', () => {
   const out = placeAll(shapes, 'mobile', plates, n, screen);
   const star = (i: number, k: number): [number, number] => [out[(i * n + k) * 2] ?? -1, out[(i * n + k) * 2 + 1] ?? -1];
 
-  it('형상의 점이 n보다 적으면 남는 자리는 화면에 머무는 별로 채운다: 어느 판이든 화면 좌표 안에 있다', () => {
+  it('형상의 점이 n보다 적으면 남는 자리는 화면을 덮는 하늘의 별로 채운다: 어느 판이든 문서가 아니라 화면 둘레에 있다', () => {
     SHAPE_ORDER.forEach((_, i) => {
       for (let k = shapeCount; k < n; k++) {
         const [x, y] = star(i, k);
-        expect(x).toBeGreaterThanOrEqual(0);
-        expect(x).toBeLessThanOrEqual(screen.width);
-        expect(y).toBeGreaterThanOrEqual(0);
-        expect(y).toBeLessThanOrEqual(screen.height);
+        const radius =
+          Math.hypot(screen.width, screen.height) / 2 + FIELD_DRIFT * Math.min(screen.width, screen.height);
+        expect(Math.hypot(x - screen.width / 2, y - screen.height / 2)).toBeLessThanOrEqual(radius + 1e-3);
       }
     });
   });

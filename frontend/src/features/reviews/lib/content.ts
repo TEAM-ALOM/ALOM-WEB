@@ -13,8 +13,8 @@ interface Review {
 
 export const REVIEWS_ID = 'reviews';
 export const REVIEWS_TITLE = '아롬 부원들의 이야기';
-/** 후기 하나를 보여 주는 시간(ms). 지나면 다음 후기로 저절로 넘어간다. 두 문장을 한 번 읽을 만한 길이다. */
-export const REVIEW_INTERVAL_MS = 4500;
+/** 후기 하나를 보여 주는 시간(ms). 지나면 다음 후기로 저절로 넘어간다. 다 읽기보다 훑어보는 빠르기다. 더 읽으려면 이름 줄에 마우스를 올려 멈춘다. */
+export const REVIEW_INTERVAL_MS = 3000;
 
 /**
  * 한 화면에 읽히도록 후기의 앞쪽 몇 문장만 쓴다(뜻을 바꾸지 않게 문장 단위로 자른다).

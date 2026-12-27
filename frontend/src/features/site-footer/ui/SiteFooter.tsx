@@ -13,7 +13,7 @@ const LINK = 'inline-block py-0.5 underline decoration-transparent underline-off
 
 function Column({ id, column }: { id: string; column: FooterColumn }) {
   return (
-    <nav aria-labelledby={id}>
+    <nav aria-labelledby={id} className="quiet-sky">
       <p id={id} className={TITLE}>
         {column.title}
       </p>
@@ -42,7 +42,7 @@ function Column({ id, column }: { id: string; column: FooterColumn }) {
  */
 function LegalLinks({ className }: { className: string }) {
   return (
-    <ul className={`flex flex-wrap gap-x-3 text-xs text-dim ${className}`}>
+    <ul className={`flex flex-wrap gap-x-3 quiet-sky text-xs text-dim ${className}`}>
       {FOOTER_LEGAL.map((link) => (
         <li key={link.href}>
           <Link href={link.href} className={LINK}>
@@ -55,7 +55,7 @@ function LegalLinks({ className }: { className: string }) {
 }
 
 function Copyright({ className }: { className: string }) {
-  return <p className={`text-xs whitespace-nowrap text-dim ${className}`}>{FOOTER.copyright}</p>;
+  return <p className={`quiet-sky text-xs whitespace-nowrap text-dim ${className}`}>{FOOTER.copyright}</p>;
 }
 
 /**
@@ -89,7 +89,7 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
         <div className="grid grid-cols-2 gap-x-[5cqw] gap-y-8 wide:flex wide:gap-x-[5cqw]">
           <div className="col-span-2">
             <p className="text-[19px] leading-[1.3] font-semibold wide:text-[22px]">{FOOTER.slogan}</p>
-            <p className="mt-1.5 text-[13px] text-dim wide:text-sm">{FOOTER.organization}</p>
+            <p className="mt-1.5 quiet-sky text-[13px] text-dim wide:text-sm">{FOOTER.organization}</p>
             <LegalLinks className="mt-4 hidden wide:flex" />
             <Copyright className="mt-0.5 hidden wide:block" />
           </div>
@@ -103,7 +103,7 @@ export function SiteFooter({ plate = false }: { plate?: boolean }) {
             <Column id="footer-contact" column={FOOTER_CONTACT} />
           </div>
           {/* 좁은 화면에서 옆 칸의 약관 링크와 마지막 줄의 글자 밑선을 맞춘다. 칸 바닥에 맞추면 글자 크기가 달라 1px 어긋난다. */}
-          <div className="self-baseline-last wide:self-auto">
+          <div className="self-baseline-last quiet-sky wide:self-auto">
             <p className={TITLE}>{FOOTER.roomTitle}</p>
             <address className="mt-2 text-[15px] leading-[1.6] font-medium not-italic wide:mt-3 wide:text-base">
               <Lines lines={FOOTER.room} />

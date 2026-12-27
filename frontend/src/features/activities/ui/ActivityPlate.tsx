@@ -84,12 +84,12 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
         <div
           className={`print-fade absolute right-[5cqw] left-[5cqw] max-w-[30em] [--print-from:0.56] [--print-to:0.76] ${descTop} ${roomed} wide:top-auto wide:right-auto wide:bottom-[7svh] wide:left-[2.5cqw] wide:block wide:w-[30cqw] wide:max-w-none`}
         >
-          <p className="text-[15px] leading-[1.6] wide:text-[17px]">{activity.description}</p>
-          <h3 id={`${activity.id}-records`} className="mt-3 mb-1 text-[13px] text-dim wide:mt-4 wide:text-sm">
+          <p className="quiet-sky text-[15px] leading-[1.6] wide:text-[17px]">{activity.description}</p>
+          <h3 id={`${activity.id}-records`} className="mt-3 mb-1 quiet-sky text-[13px] text-dim wide:mt-4 wide:text-sm">
             {records.title}
           </h3>
           {/* 한 줄은 화면 오른쪽 끝까지 이어지고, 끝이 옅어져서 더 있다는 것을 알린다. */}
-          <div className="-mr-[5cqw] flex [scrollbar-width:none] overflow-x-auto border-t border-rule [mask-image:linear-gradient(to_right,black_82%,transparent)] pr-[12cqw] wide:mr-0 wide:block wide:overflow-visible wide:border-0 wide:[mask-image:none] wide:pr-0">
+          <div className="-mr-[5cqw] flex [scrollbar-width:none] overflow-x-auto border-t border-rule quiet-sky [mask-image:linear-gradient(to_right,black_82%,transparent)] pr-[12cqw] wide:mr-0 wide:block wide:overflow-visible wide:border-0 wide:[mask-image:none] wide:pr-0">
             <ul aria-labelledby={`${activity.id}-records`} className="flex shrink-0 wide:block">
               {records.items.map((item) => (
                 <li key={item.href} className="shrink-0 wide:border-t wide:border-rule">
@@ -116,7 +116,7 @@ export function ActivityPlate({ activity, index }: { activity: Activity; index: 
         <div
           className={`print-fade absolute right-[5cqw] left-[5cqw] max-w-[30em] [--print-from:0.56] [--print-to:0.76] ${descTop} wide:top-auto wide:right-auto wide:bottom-[7svh] wide:left-[2.5cqw] wide:max-w-[24em]`}
         >
-          <p className="text-[15px] leading-[1.6] wide:text-[19px]">{activity.description}</p>
+          <p className="quiet-sky text-[15px] leading-[1.6] wide:text-[19px]">{activity.description}</p>
           {activity.more && (
             <Link
               href={activity.more.href}

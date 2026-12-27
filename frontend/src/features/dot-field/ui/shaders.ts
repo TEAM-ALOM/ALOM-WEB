@@ -20,7 +20,8 @@ uniform float u_amp;        // 잔잔한 움직임의 진폭 (CSS px). 0이면 �
 uniform float u_fieldStart; // 이 번호부터는 형상이 아니라 배경의 흩어진 별이다
 uniform vec2 u_dotScale;    // 형상의 점 크기 배율: x 출발 판, y 도착 판
 uniform float u_wander;     // 흩어진 별이 떠도는 반지름 (CSS px). 0이면 정지
-uniform vec3 u_sparkle[3];  // 첫 판의 네 갈래 별: 중심 xy(문서 좌표)와 반지름. 반지름 0은 없음
+uniform float u_sky;        // 흩어진 별이 화면 한가운데를 축으로 도는 빠르기 (rad/s). 0이면 돌지 않음
+uniform vec3 u_sparkle[3];  // 제자리에서 천천히 도는 네 갈래 별: 중심 xy(문서 좌표)와 반지름. 반지름 0은 없음
 uniform float u_motion;     // 형상의 움직임 세기. 0이면 정지
 uniform vec2 u_centerFrom;  // 판 i의 도는 틀: 가운데(문서 좌표)
 uniform vec3 u_frameFrom;   //   x 눌린 비율, y 기울기(rad), z 가리는 반지름(px)
@@ -30,6 +31,7 @@ uniform vec2 u_viewport;    // CSS px
 uniform float u_dpr;
 uniform vec4 u_inkFrom;     // 판 i의 별색: rgb, w 칠하는 방식(0 없음, 1 별색 하나, 2 다섯을 섞기). lib/inks.ts
 uniform vec4 u_inkTo;       // 판 i+1의 별색
+uniform vec4 u_clear[8];    // 점을 비울 글자 자리: 가운데 xy, 절반 크기 zw (화면 좌표). z가 0이면 없음
 uniform vec3 u_palette[5];  // 섞을 때 쓰는 별색 다섯 (SPOT_INKS 순서)
 
 out float v_half;           // 점 한 변의 절반 (장치 px)
@@ -80,8 +82,11 @@ vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale
     vec2 turned = vec2(disc.x * cos(a) - disc.y * sin(a), disc.x * sin(a) + disc.y * cos(a));
     vec2 placed = vec2(turned.x, turned.y * frame.x) + m.zw;
     vec2 back = vec2(placed.x * c - placed.y * s, placed.x * s + placed.y * c);
+    // 몸을 두른 고리는 앞쪽 점이 크고 뒤쪽 점이 작다.
+    float near = frame.z > 0.0 ? turned.y / max(length(turned), 1.0) : 0.0;
     // 원반의 뒤쪽 절반(위쪽)이 몸 뒤를 지날 때는 가린다.
-    scale = 1.0 - step(turned.y, 0.0) * step(length(back), frame.z);
+    scale = (1.0 + 0.4 * near) * (1.0 - step(turned.y, 0.0) * step(length(back), frame.z));
+    fade = 1.0 + 0.45 * min(near, 0.0);
     return center + back;
   }
   if (m.x < 2.5) {
@@ -102,6 +107,30 @@ vec2 moved(vec2 p, vec4 m, vec2 center, vec3 frame, float phase, out float scale
     // 깜박이기
     scale = 1.0 + m.y * sin(u_time * m.w + m.z) * u_motion;
     return p;
+  }
+  if (m.x > 5.5) {
+    // 자전하는 공: 화면 자리와 깊이(m.z)에서 공 위의 자리를 되찾아 축 둘레로 돌리고, 다시 화면으로 눕힌다.
+    float c = cos(frame.y);
+    float s = sin(frame.y);
+    float upright = sqrt(1.0 - frame.x * frame.x);
+    vec2 r = p - center;
+    vec2 level = vec2(r.x * c + r.y * s, r.y * c - r.x * s);
+    float axis = m.z * frame.x - level.y * upright;
+    float front = level.y * frame.x + m.z * upright;
+    float a = m.y * u_time * u_motion;
+    float side = level.x * cos(a) - front * sin(a);
+    front = level.x * sin(a) + front * cos(a);
+    vec2 placed = vec2(side, front * frame.x - axis * upright);
+    float depth = axis * frame.x + front * upright;
+    vec2 back = vec2(placed.x * c - placed.y * s, placed.x * s + placed.y * c);
+    // 빛은 화면의 왼쪽 위 앞에서 온다. 밝은 쪽 점은 크고 진하고, 그늘 쪽은 작고 옅다.
+    vec3 normal = vec3(back, depth) / max(frame.z, 1.0);
+    float light = max(dot(normal, vec3(-0.58, -0.56, 0.59)), 0.0);
+    // 뒷면으로 넘어가는 점은 가장자리에서 사라진다.
+    float facing = smoothstep(0.0, 0.12, normal.z);
+    scale = (0.75 + 1.05 * light) * step(0.001, facing);
+    fade = (0.13 + 0.87 * light) * facing;
+    return center + back;
   }
   // 좌우로 돌며 커졌다 작아지기: 묶음이 통째로 움직여 모양이 흐려지지 않는다.
   float turn = m.y * sin(u_time * m.w) * u_motion;
@@ -143,6 +172,13 @@ void main() {
   float bend = sin(3.14159265 * e) * curl * (1.0 - field);
   vec2 p = from + d * e + vec2(-d.y * bend * 0.35, d.x * bend);
   p.y -= u_scroll * (1.0 - field);
+
+  // 판 사이를 흘러가는 동안 점마다 앞이나 뒤로 나갔다 돌아온다. 앞으로 나온 점은 커지며 화면 바깥쪽으로, 뒤로 간 점은 작아지며 가운데로 간다.
+  // 움직임 줄이기에서는 u_motion이 0이라 평면 위에서만 옮겨 간다.
+  float lift = (fract(phase * 5.17 + delay * 3.31) * 2.0 - 1.0) * sin(3.14159265 * e) * u_motion * (1.0 - field);
+  float zoom = 1.0 / (1.0 - 0.55 * lift);
+  p = u_viewport * 0.5 + (p - u_viewport * 0.5) * zoom;
+  size *= zoom * zoom;
   size *= mix(mix(u_dotScale.x * fromScale, u_dotScale.y * toScale, e), 1.0, field);
 
   // 별색: 형상의 점 절반이 판의 별색으로 찍히고, 판 사이를 흘러가는 동안 다음 판의 색으로 바뀐다. 배경 별은 흰색이다.
@@ -161,15 +197,31 @@ void main() {
   p += away * reach * mix(1.0, 0.12, field) * vec2(cos(heading), sin(heading));
   size *= smoothstep(0.0, 0.3, arrive);
 
-  // 흩어진 별은 저마다 느린 원을 그리며 떠돌고(한 바퀴 16~23초) 밝기가 천천히 바뀐다. 형상의 점은 그대로다.
+  // 홈의 하늘: 흩어진 별이 모두 한 몸으로 아주 느리게 돈다(북쪽 하늘처럼 시계 반대 방향).
+  if (field > 0.5 && u_sky > 0.0) {
+    float turn = -u_sky * u_time;
+    vec2 r = p - u_viewport * 0.5;
+    p = u_viewport * 0.5 + vec2(r.x * cos(turn) - r.y * sin(turn), r.x * sin(turn) + r.y * cos(turn));
+  }
+
+  // 하늘이 돌지 않는 캔버스에서는 흩어진 별이 저마다 느린 원을 그리며 떠돌고(한 바퀴 16~23초) 밝기가 천천히 바뀐다. 형상의 점은 그대로다.
   float star = field * step(0.001, u_wander);
   float drift = u_time * (0.18 + a_speed * 0.25) + phase;
-  p += star * u_wander * vec2(cos(drift), sin(drift * 0.83 + phase * 1.7));
+  p += star * u_wander * (1.0 - step(0.00001, u_sky)) * vec2(cos(drift), sin(drift * 0.83 + phase * 1.7));
   size *= mix(1.0, 0.75 + 0.45 * sin(u_time * (0.6 + a_speed * 0.8) + phase * 2.3), star);
 
   // 천처럼 느리게 일렁이는 물결 하나와 점마다 다른 작은 떨림. y의 물결은 이미 움직인 x를 쓴다.
   p.x += u_amp * (sin(u_time * 0.7 + p.y * 0.014) * 0.7 + sin(u_time * a_speed + phase) * 0.6);
   p.y += u_amp * (cos(u_time * 0.55 + p.x * 0.012) * 0.7 + cos(u_time * a_speed * 0.9 + phase * 1.7) * 0.6);
+
+  // 글자 자리에서는 점을 비운다. 가장자리는 서서히 옅어진다.
+  float open = 1.0;
+  for (int i = 0; i < 8; i++) {
+    vec4 box = u_clear[i];
+    if (box.z > 0.0) {
+      open *= smoothstep(0.0, 26.0, length(max(abs(p - box.xy) - box.zw, 0.0)));
+    }
+  }
 
   vec2 ndc = vec2(p.x / u_viewport.x * 2.0 - 1.0, 1.0 - p.y / u_viewport.y * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
@@ -178,7 +230,7 @@ void main() {
   v_half = device * 0.5;
   v_extent = device + 2.0;
   gl_PointSize = v_extent;
-  v_fade = mix(mix(fromFade, toFade, e), 1.0, field);
+  v_fade = mix(mix(fromFade, toFade, e) * min(1.0, zoom), 1.0, field) * open;
 }
 `;
 

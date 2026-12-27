@@ -1,19 +1,20 @@
 import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
-import { clamp01 } from '@/common/lib/math';
+import { clamp01, TAU } from '@/common/lib/math';
 import { onPageScroll, pageScrollTop } from '@/common/lib/scroller';
 import { PLATE_SELECTOR } from '@/common/lib/site';
 
 import { buildAttributes } from '../lib/attributes';
 import type { DensityMapName, Viewport } from '../lib/config';
-import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, SETTINGS, viewportFor } from '../lib/config';
+import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, SETTINGS, SKY_PERIOD, viewportFor } from '../lib/config';
 import type { SampledMap } from '../lib/density';
 import { prepareDensityMap } from '../lib/density';
+import { skyStarCount } from '../lib/field';
 import type { Follower } from '../lib/follow';
 import { follow, followerAt } from '../lib/follow';
 import type { DotInk } from '../lib/inks';
 import type { ShapeMotions } from '../lib/motion';
 import type { PlateMotionFrame, PlateRect } from '../lib/placement';
-import { dotScaleAt, heroSparkles, placeAll, placeMotions } from '../lib/placement';
+import { dotScaleAt, placeAll, placeMotions } from '../lib/placement';
 import { flowAt, plateAt, scrollAt } from '../lib/progress';
 import type { ShapeSet } from '../lib/shapes';
 import { buildShapesWithMotion } from '../lib/shapes';
@@ -25,6 +26,8 @@ import { createDotRenderer } from './renderer';
 
 /** 판이 그림 자리를 따로 비워 두었을 때 그 자리를 알리는 표시 */
 const ROOM_SELECTOR = '[data-dot-room]';
+/** 점이 글자를 가리지 않게 비워 둘 자리의 표시 */
+const CLEAR_SELECTOR = '[data-dot-clear]';
 const LOG_PREFIX = '점 캔버스:';
 
 interface DotFieldController {
@@ -70,9 +73,10 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let tops: number[] = [];
   /** 판마다 걸린 별색(data-ink). 판 순서와 같다. */
   let inks: DotInk[] = [];
+  /** 판마다 비워 둘 글자 자리 [가운데 x, 가운데 y, 절반 폭, 절반 높이](문서 좌표) */
+  let clears: [number, number, number, number][][] = [];
   let ready = false;
   let viewport: Viewport = viewportFor(window.innerWidth);
-  let sparkles: [number, number, number][] = [];
   let fieldStart = 0;
   let cssSize = { width: 0, height: 0, dpr: 0 };
   /** 마지막으로 점을 놓았을 때의 판과 캔버스 배치. 같으면 다시 놓지 않는다. */
@@ -111,6 +115,16 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
         ...(room && room.height > 0 ? { room: { top: room.top + scrolled, height: room.height } } : {}),
       };
     });
+    clears = plates.map((plate) =>
+      Array.from(plate.querySelectorAll(CLEAR_SELECTOR), (element) => element.getBoundingClientRect())
+        .filter((rect) => rect.width > 0)
+        .map((rect) => [
+          rect.left + rect.width / 2,
+          rect.top + scrolled + rect.height / 2,
+          rect.width / 2,
+          rect.height / 2,
+        ]),
+    );
     // 크기 변경 이벤트는 놓인 자리가 그대로여도 온다(폰의 주소창, 앱 안 브라우저의 위아래 띠가 움직일 때 잇달아 온다).
     // 판과 캔버스가 그대로면 모든 점의 자리를 다시 계산하지 않는다.
     const layout = JSON.stringify([rects, canvas.clientWidth, canvas.clientHeight, window.innerWidth]);
@@ -127,20 +141,15 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       const built = buildShapesWithMotion(fieldStart, maps, settings.shapeSeed, viewport);
       shapes = { viewport, set: built.shapes, motions: built.motions };
     }
-    const first = rects[0];
-    if (first) {
-      sparkles = heroSparkles(viewport, first);
-    }
-    const motions = placeMotions(shapes.motions, viewport, rects, settings.count);
+    const screen = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const pointCount = fieldStart + skyStarCount(settings.count - fieldStart, screen);
+    const motions = placeMotions(shapes.motions, viewport, rects, pointCount);
     motionFrames = motions.frames;
     renderer.setGeometry({
-      positions: placeAll(shapes.set, viewport, rects, settings.count, {
-        width: canvas.clientWidth,
-        height: canvas.clientHeight,
-      }),
+      positions: placeAll(shapes.set, viewport, rects, pointCount, screen),
       motions: motions.values,
-      attributes: buildAttributes(settings.count, settings),
-      pointCount: settings.count,
+      attributes: buildAttributes(pointCount, settings),
+      pointCount,
       fieldStart,
     });
   }
@@ -170,6 +179,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     if (!flow) {
       return;
     }
+    // 글자는 점과 달리 뒤처지지 않으므로 실제 스크롤로 화면 자리를 잡는다.
+    const scrolled = pageScrollTop();
     renderer.draw({
       from: flow.from,
       t: flow.t,
@@ -181,8 +192,12 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       dotScale: [dotScaleAt(viewport, flow.from), dotScaleAt(viewport, flow.from + 1)],
       motion: calm ? 0 : 1,
       motionFrames: [motionFrames[flow.from], motionFrames[flow.from + 1]],
-      // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
-      sparkles: calm || flow.from !== 0 ? [] : sparkles,
+      sky: calm ? 0 : TAU / SKY_PERIOD,
+      // 첫 판의 네 갈래 별은 로고와 함께 가만히 있는다.
+      sparkles: [],
+      clears: [...(clears[flow.from] ?? []), ...(clears[flow.from + 1] ?? [])].map(
+        ([x, y, w, h]) => [x, y - scrolled, w, h] as const,
+      ),
       inks: [inks[flow.from], inks[flow.from + 1]],
     });
   }

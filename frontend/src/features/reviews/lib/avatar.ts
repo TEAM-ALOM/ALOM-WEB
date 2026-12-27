@@ -9,6 +9,8 @@ export const AVATAR_BOX = 100;
 const DOT = 2;
 /** 얼굴과 몸에 찍는 점의 수 */
 const BODY_DOTS = 640;
+/** 크게 놓을 때는 점을 잘게 하고 그만큼 많이 찍는다. 작은 그림을 그대로 키우면 점이 벽돌처럼 보인다. */
+const FINE = { dot: 0.85, times: 4 } as const;
 
 type Point = readonly [number, number];
 type Inside = (x: number, y: number) => boolean;
@@ -129,7 +131,7 @@ export function seedOf(text: string): number {
  * 실제 사람의 사진이나 생김새를 쓰지 않는다. 사람마다 귀·모자·고리 같은 꾸밈(variant)이 다르다.
  * 왼쪽 위에서 빛을 받는 것처럼 그쪽이 더 빽빽하다. 점 [x, y, ...]를 AVATAR_BOX 칸 안의 좌표로 준다.
  */
-export function avatarDots(seed: number, variant: number): number[] {
+export function avatarDots(seed: number, variant: number, times = 1): number[] {
   const rng = mulberry(seed);
   const look = VARIANTS[variant % VARIANTS.length];
   const points: number[] = [];
@@ -139,7 +141,7 @@ export function avatarDots(seed: number, variant: number): number[] {
   const inside: Inside = (x, y) =>
     !inEyes(x, y) && !look.cut?.(x, y) && (inHead(x, y) || inBody(x, y) || look.head(x, y));
 
-  while (points.length < BODY_DOTS * 2) {
+  while (points.length < BODY_DOTS * times * 2) {
     const x = rng() * AVATAR_BOX;
     const y = rng() * AVATAR_BOX;
     if (inside(x, y) && rng() < 0.5 + 0.5 * (0.5 - (x + y - AVATAR_BOX) / 160)) {
@@ -147,7 +149,7 @@ export function avatarDots(seed: number, variant: number): number[] {
     }
   }
   look.extras.forEach((extra) => {
-    for (let made = 0; made < extra.dots;) {
+    for (let made = 0; made < extra.dots * times;) {
       const point = extra.make(rng);
       if (point) {
         points.push(point[0], point[1]);
@@ -158,14 +160,21 @@ export function avatarDots(seed: number, variant: number): number[] {
   return points;
 }
 
+/** 넓은 화면에 크게 놓는 얼굴. 같은 모습을 잔 점으로 더 촘촘히 찍는다. */
+export const fineAvatarPath = (seed: number, variant: number): string =>
+  squares(avatarDots(seed, variant, FINE.times), FINE.dot);
+
 /** 점들을 작은 네모로 이어 붙인 SVG path. 점이 수백 개라 요소 하나로 그린다. */
 export function avatarPath(seed: number, variant: number): string {
-  const points = avatarDots(seed, variant);
+  return squares(avatarDots(seed, variant), DOT);
+}
+
+function squares(points: readonly number[], dot: number): string {
   let path = '';
   for (let k = 0; k < points.length; k += 2) {
-    const x = ((points[k] ?? 0) - DOT / 2).toFixed(1);
-    const y = ((points[k + 1] ?? 0) - DOT / 2).toFixed(1);
-    path += `M${x} ${y}h${DOT}v${DOT}h-${DOT}z`;
+    const x = ((points[k] ?? 0) - dot / 2).toFixed(1);
+    const y = ((points[k + 1] ?? 0) - dot / 2).toFixed(1);
+    path += `M${x} ${y}h${dot}v${dot}h-${dot}z`;
   }
   return path;
 }

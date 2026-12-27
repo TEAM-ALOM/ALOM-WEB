@@ -2,11 +2,10 @@ import { mulberry } from '@/common/lib/random';
 
 import type { ShapeName, Viewport } from './config';
 import { FIELD_DRIFT, FIELD_SEED, SHAPE_ORDER } from './config';
-import { driftField, placeField } from './field';
+import { driftField, placeSky } from './field';
 import type { ShapeMotions } from './motion';
 import { MOTION, MOTION_STRIDE, STILL_FRAME } from './motion';
 import type { ShapeSet } from './shapes';
-import { HERO_SPARKLES } from './shapes';
 
 /**
  * 판 하나 안에서 형상의 자리. 가운데(cx, cy)는 판 폭·높이에 대한 비율, w는 판 폭에 대한 형상 폭의 비율.
@@ -104,7 +103,7 @@ export function placeShape(
 /**
  * 모든 판의 점 좌표를 버퍼 하나에 판 순서대로 쓴다. 판 i의 점은 [i * n * 2, (i + 1) * n * 2)에 있다.
  * 형상의 점이 n보다 적으면 남는 자리는 배경(흩어진 별)으로 채운다. 배경은 문서가 아니라 화면(screen, CSS px)에 놓인다:
- * 스크롤해도 화면에 머물고, 별마다 제자리(첫 판의 자리) 둘레에서만 판마다 조금씩 다른 곳에 놓인다.
+ * 스크롤해도 화면에 머물고(셰이더가 하늘을 통째로 천천히 돌린다), 별마다 제자리(첫 판의 자리) 둘레에서만 판마다 조금씩 다른 곳에 놓인다.
  * plates와 SHAPE_ORDER의 길이가 다르면 짧은 쪽까지만 쓴다.
  */
 export function placeAll(
@@ -130,10 +129,10 @@ export function placeAll(
     const fieldCount = n - shapeCount;
     const rng = mulberry(FIELD_SEED + i);
     if (i === 0) {
-      placeField({ top: 0, ...screen }, rng, out, shapeCount, fieldCount);
+      placeSky(screen, rng, out, shapeCount, fieldCount);
     } else {
       const reach = FIELD_DRIFT * Math.min(screen.width, screen.height);
-      driftField(out, shapeCount, screen, reach, rng, out, i * n + shapeCount, fieldCount);
+      driftField(out, shapeCount, reach, rng, out, i * n + shapeCount, fieldCount);
     }
   }
   return out;
@@ -177,8 +176,9 @@ export function placeMotions(
     values.set(motion.values, offset);
     for (let k = 0; k < motion.values.length; k += MOTION_STRIDE) {
       const kind = motion.values[k];
-      // 길이를 적은 칸만 px로 바꾼다: 흐르기·오가기는 a와 b, 돌기는 b와 c다.
-      const first = kind === MOTION.spin ? 2 : kind === MOTION.stream || kind === MOTION.sway ? 1 : 0;
+      // 길이를 적은 칸만 px로 바꾼다: 흐르기·오가기는 a와 b, 돌기와 자전은 b와 c다.
+      const first =
+        kind === MOTION.spin || kind === MOTION.globe ? 2 : kind === MOTION.stream || kind === MOTION.sway ? 1 : 0;
       if (first > 0) {
         values[offset + k + first] = (motion.values[k + first] ?? 0) * size;
         values[offset + k + first + 1] = (motion.values[k + first + 1] ?? 0) * size;
@@ -192,14 +192,4 @@ export function placeMotions(
 export function dotScaleAt(viewport: Viewport, index: number): number {
   const name = SHAPE_ORDER[index];
   return name ? (PLACEMENTS[viewport][name].dot ?? 1) : 1;
-}
-
-/** 첫 판의 네 갈래 별이 놓인 자리 [x, y, 반지름](문서 기준 CSS px). 통째로 움직일 때 중심으로 쓴다. */
-export function heroSparkles(viewport: Viewport, plate: PlateRect): [number, number, number][] {
-  const { x, y, size } = spotOf(PLACEMENTS[viewport].logo, plate);
-  return HERO_SPARKLES[viewport].map((sparkle) => [
-    x + sparkle.at[0] * size,
-    y + sparkle.at[1] * size,
-    sparkle.radius * size,
-  ]);
 }

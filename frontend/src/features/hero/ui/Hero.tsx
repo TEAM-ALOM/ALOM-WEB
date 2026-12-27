@@ -40,7 +40,7 @@ export function Hero() {
       />
       {/* 좁은 화면에서는 문구와 버튼이 한 줄에 마주 놓인다(문구 왼쪽, 버튼 오른쪽). 위아래로 쌓으면 그림 자리가 그만큼 줄어든다. */}
       <div className="print-fade-load absolute right-[5cqw] bottom-[calc(6svh_+_var(--text-hero)_*_0.8_+_22px)] left-[5cqw] flex items-end justify-between gap-4 [--print-delay:380ms] wide:right-auto wide:bottom-[6svh] wide:left-[2.5cqw] wide:block">
-        <p className="text-[19px] leading-[1.35] font-semibold wide:text-2xl">
+        <p data-dot-clear="" className="text-[19px] leading-[1.35] font-semibold wide:w-fit wide:text-2xl">
           <Lines lines={tagline} />
         </p>
         {/* 첫 화면은 제목 망점과 엠블럼에 별색이 크게 들어가므로 버튼은 흰 바탕(bg-ink)으로 눌러 둔다. */}

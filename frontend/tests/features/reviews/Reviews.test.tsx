@@ -36,7 +36,7 @@ describe('Reviews', () => {
   it('후기마다 멘트 위에 점으로 찍은 익명 얼굴을 꾸밈으로 붙인다', () => {
     const { container } = render(<Reviews />);
 
-    const faces = container.querySelectorAll('figure > svg[aria-hidden="true"]');
+    const faces = container.querySelectorAll('figure svg[aria-hidden="true"]');
     expect(faces).toHaveLength(5);
     faces.forEach((face) => expect(face.nextElementSibling?.tagName).toBe('BLOCKQUOTE'));
     expect(container.querySelectorAll('button svg')).toHaveLength(0);
@@ -105,7 +105,33 @@ describe('Reviews: 저절로 넘어가기', () => {
     expect(shownAuthor(container)).toBe(REVIEWS[0]?.author);
   });
 
-  it('후기에 마우스를 올려 두었거나 초점이 있으면 멈추고, 떠나면 다시 넘어간다', () => {
+  it('후기 글에 마우스를 올려 둔 것으로는 멈추지 않는다', () => {
+    vi.useFakeTimers();
+    const { container } = render(<Reviews />);
+
+    fireEvent.pointerEnter(container.querySelector('[aria-live]') as Element, { pointerType: 'mouse' });
+    wait(REVIEW_INTERVAL_MS + 100);
+    expect(shownAuthor(container)).toBe(REVIEWS[1]?.author);
+  });
+
+  it('멈췄다 풀리면 남은 시간부터 이어서 센다', () => {
+    vi.useFakeTimers();
+    const { container } = render(<Reviews />);
+    const list = screen.getByRole('list', { name: '후기 고르기' });
+
+    wait(REVIEW_INTERVAL_MS - 500);
+    fireEvent.pointerEnter(list, { pointerType: 'mouse' });
+    wait(REVIEW_INTERVAL_MS);
+    expect(shownAuthor(container)).toBe(REVIEWS[0]?.author);
+    fireEvent.pointerLeave(list, { pointerType: 'mouse' });
+    wait(600);
+    expect(shownAuthor(container)).toBe(REVIEWS[1]?.author);
+    // 다음 후기는 다시 온전한 시간을 갖는다.
+    wait(REVIEW_INTERVAL_MS - 200);
+    expect(shownAuthor(container)).toBe(REVIEWS[1]?.author);
+  });
+
+  it('이름에 마우스를 올려 두었거나 초점이 있으면 멈추고, 떠나면 다시 넘어간다', () => {
     vi.useFakeTimers();
     const { container } = render(<Reviews />);
     const list = screen.getByRole('list', { name: '후기 고르기' });

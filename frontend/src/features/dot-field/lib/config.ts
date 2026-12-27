@@ -8,7 +8,7 @@ const WIDE_MIN_WIDTH = 900;
 export const viewportFor = (width: number): Viewport => (width >= WIDE_MIN_WIDTH ? 'desktop' : 'mobile');
 
 export interface ViewportSettings {
-  /** 점 개수 */
+  /** 화면에 보이는 점 개수 */
   count: number;
   /** 잔잔한 움직임의 진폭(CSS px) */
   amplitude: number;
@@ -52,6 +52,11 @@ export const FOLLOW_REST = 0.0004;
 /** 배경: 점 가운데 이만큼은 형상이 아니라 화면 전체에 흩어진 별이 된다. 형상만 있으면 둘레가 비어 보여서 넣었다. */
 export const FIELD_SHARE = 0.055;
 export const FIELD_SEED = 211;
+/**
+ * 홈의 밤하늘이 화면 한가운데를 축으로 한 바퀴 도는 시간(초). 로고와 네 갈래 별은 가만히 있고 하늘만 움직인다.
+ * 로고나 큰 별을 움직이는 안(빛 훑기, 로고 둘레 돌기, 커졌다 작아지기)은 로고의 차분한 무게를 깎아서 뺐다.
+ */
+export const SKY_PERIOD = 420;
 /**
  * 배경의 별이 제자리에서 벗어나는 가장 먼 거리(화면의 짧은 변에 대한 비율).
  * 별마다 제자리가 있고 판마다 그 둘레의 다른 점에 놓인다. 판을 넘기거나 건너뛰어도 조금만 움직인다.
