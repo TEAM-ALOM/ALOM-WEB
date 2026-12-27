@@ -177,8 +177,9 @@ export function placeMotions(
     values.set(motion.values, offset);
     for (let k = 0; k < motion.values.length; k += MOTION_STRIDE) {
       const kind = motion.values[k];
-      // 길이를 적은 칸만 px로 바꾼다: 흐르기·오가기는 a와 b, 돌기는 b와 c다.
-      const first = kind === MOTION.spin ? 2 : kind === MOTION.stream || kind === MOTION.sway ? 1 : 0;
+      // 길이를 적은 칸만 px로 바꾼다: 흐르기·오가기는 a와 b, 돌기와 자전은 b와 c다.
+      const first =
+        kind === MOTION.spin || kind === MOTION.globe ? 2 : kind === MOTION.stream || kind === MOTION.sway ? 1 : 0;
       if (first > 0) {
         values[offset + k + first] = (motion.values[k + first] ?? 0) * size;
         values[offset + k + first + 1] = (motion.values[k + first + 1] ?? 0) * size;

@@ -71,8 +71,8 @@ describe('buildShapesWithMotion', () => {
     expect(kinds('rocket')).toEqual(new Set([MOTION.sway, MOTION.stream, MOTION.twinkle]));
     // 텐트와 달, 땅은 가만히 있고 별은 깜박이며 불과 불티만 오른다.
     expect(kinds('camp')).toEqual(new Set([MOTION.none, MOTION.twinkle, MOTION.stream]));
-    // 행성의 몸은 가만히 있고 고리만 흐른다.
-    expect(kinds('planet')).toEqual(new Set([MOTION.none, MOTION.spin]));
+    // 행성의 몸은 자전하고 고리는 흐른다.
+    expect(kinds('planet')).toEqual(new Set([MOTION.globe, MOTION.spin]));
     expect(kinds('star')).toEqual(new Set([MOTION.swing, MOTION.spin]));
   });
 
@@ -90,5 +90,29 @@ describe('buildShapesWithMotion', () => {
         expect(values[k + 2]).toBeLessThan(0);
       }
     }
+  });
+});
+
+describe('행성의 몸', () => {
+  it('점이 모두 공의 겉면에 있고, 앞면과 뒷면에 고루 있다', () => {
+    const built = buildShapesWithMotion(N, maps, 7, 'desktop');
+    const values = built.motions.planet?.values ?? new Float32Array();
+    const radius = built.motions.planet?.frame.occlude ?? 0;
+    let front = 0;
+    let body = 0;
+    for (let k = 0; k < N; k++) {
+      if (values[k * MOTION_STRIDE] !== MOTION.globe) {
+        continue;
+      }
+      const depth = values[k * MOTION_STRIDE + 2] ?? 0;
+      expect(Math.hypot(built.shapes.planet[k * 2] ?? 0, built.shapes.planet[k * 2 + 1] ?? 0, depth)).toBeCloseTo(
+        radius,
+        4,
+      );
+      body++;
+      front += depth > 0 ? 1 : 0;
+    }
+    expect(front / body).toBeGreaterThan(0.4);
+    expect(front / body).toBeLessThan(0.6);
   });
 });

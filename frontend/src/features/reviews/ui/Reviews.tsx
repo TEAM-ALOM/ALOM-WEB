@@ -7,7 +7,7 @@ import { REDUCED_MOTION_QUERY } from '@/common/lib/display';
 import { PLATE_INKS } from '@/common/lib/ink';
 import { PlateLabel } from '@/common/ui/PlateLabel';
 
-import { AVATAR_BOX, avatarPath, seedOf } from '../lib/avatar';
+import { AVATAR_BOX, avatarPath, fineAvatarPath, seedOf } from '../lib/avatar';
 import { REVIEW_INTERVAL_MS, REVIEWS, REVIEWS_ID, REVIEWS_TITLE } from '../lib/content';
 
 /** 후기 순서대로의 얼굴 그림. 사람마다 모습이 다르다. 한 번만 만든다. */
@@ -30,6 +30,8 @@ export function Reviews() {
   // 서버가 그린 것과 같도록 처음에는 멈춰 있다. 판이 화면에 들어온 것을 본 뒤에 넘기기 시작한다.
   const [inView, setInView] = useState(false);
   const [announce, setAnnounce] = useState(false);
+  // 넓은 화면의 큰 얼굴. 점이 많아 HTML에 싣지 않고, 판을 처음 볼 때 브라우저에서 만든다.
+  const [fineAvatars, setFineAvatars] = useState<readonly string[] | null>(null);
   const running = inView && !hovered && !focused;
 
   useEffect(() => {
@@ -37,9 +39,16 @@ export function Reviews() {
     if (!section || typeof IntersectionObserver === 'undefined') {
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false), {
-      threshold: 0.5,
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const seen = entry?.isIntersecting ?? false;
+        setInView(seen);
+        if (seen) {
+          setFineAvatars((made) => made ?? REVIEWS.map((review, index) => fineAvatarPath(seedOf(review.key), index)));
+        }
+      },
+      { threshold: 0.5 },
+    );
     observer.observe(section);
     return () => observer.disconnect();
   }, []);
@@ -93,21 +102,26 @@ export function Reviews() {
             <figure
               key={review.key}
               aria-hidden={!shown}
-              className={`col-start-1 row-start-1 max-w-[62rem] self-end transition-[opacity,visibility] ease-out ${shown ? 'delay-200 duration-700' : 'invisible opacity-0 duration-300'}`}
+              className={`col-start-1 row-start-1 self-end transition-[opacity,visibility] ease-out wide:flex wide:flex-row-reverse wide:items-end wide:justify-between wide:gap-[4cqw] ${shown ? 'delay-200 duration-700' : 'invisible opacity-0 duration-300'}`}
             >
-              <Avatar
-                path={AVATARS[index] ?? ''}
-                className="mb-4 size-20 wide:mb-6 wide:size-28 short:mb-3 short:size-16"
-              />
-              <blockquote className="text-quote leading-[1.45] font-semibold wide:text-quote-wide">
-                <p>&ldquo;{review.quote}&rdquo;</p>
-              </blockquote>
-              <figcaption className="mt-5 text-sm wide:mt-7 wide:text-base">
-                <span>{review.author}</span>{' '}
-                <span className="text-dim">
-                  {review.department} {review.course}
-                </span>
-              </figcaption>
+              {fineAvatars && (
+                <Avatar
+                  path={fineAvatars[index] ?? ''}
+                  className="hidden size-[min(27cqw,52svh)] shrink-0 transition-opacity duration-700 wide:block starting:opacity-0"
+                />
+              )}
+              <div className="max-w-[62rem]">
+                <Avatar path={AVATARS[index] ?? ''} className="mb-4 size-20 wide:hidden short:mb-3 short:size-16" />
+                <blockquote className="text-quote leading-[1.45] font-semibold wide:text-quote-wide">
+                  <p>&ldquo;{review.quote}&rdquo;</p>
+                </blockquote>
+                <figcaption className="mt-5 text-sm wide:mt-7 wide:text-base">
+                  <span>{review.author}</span>{' '}
+                  <span className="text-dim">
+                    {review.department} {review.course}
+                  </span>
+                </figcaption>
+              </div>
             </figure>
           );
         })}

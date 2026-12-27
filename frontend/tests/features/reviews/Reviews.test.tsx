@@ -36,7 +36,7 @@ describe('Reviews', () => {
   it('후기마다 멘트 위에 점으로 찍은 익명 얼굴을 꾸밈으로 붙인다', () => {
     const { container } = render(<Reviews />);
 
-    const faces = container.querySelectorAll('figure > svg[aria-hidden="true"]');
+    const faces = container.querySelectorAll('figure svg[aria-hidden="true"]');
     expect(faces).toHaveLength(5);
     faces.forEach((face) => expect(face.nextElementSibling?.tagName).toBe('BLOCKQUOTE'));
     expect(container.querySelectorAll('button svg')).toHaveLength(0);

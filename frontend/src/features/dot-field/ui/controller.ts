@@ -25,6 +25,8 @@ import { createDotRenderer } from './renderer';
 
 /** 판이 그림 자리를 따로 비워 두었을 때 그 자리를 알리는 표시 */
 const ROOM_SELECTOR = '[data-dot-room]';
+/** 점이 글자를 가리지 않게 비워 둘 자리의 표시 */
+const CLEAR_SELECTOR = '[data-dot-clear]';
 const LOG_PREFIX = '점 캔버스:';
 
 interface DotFieldController {
@@ -70,6 +72,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let tops: number[] = [];
   /** 판마다 걸린 별색(data-ink). 판 순서와 같다. */
   let inks: DotInk[] = [];
+  /** 판마다 비워 둘 글자 자리 [가운데 x, 가운데 y, 절반 폭, 절반 높이](문서 좌표) */
+  let clears: [number, number, number, number][][] = [];
   let ready = false;
   let viewport: Viewport = viewportFor(window.innerWidth);
   let sparkles: [number, number, number][] = [];
@@ -111,6 +115,16 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
         ...(room && room.height > 0 ? { room: { top: room.top + scrolled, height: room.height } } : {}),
       };
     });
+    clears = plates.map((plate) =>
+      Array.from(plate.querySelectorAll(CLEAR_SELECTOR), (element) => element.getBoundingClientRect())
+        .filter((rect) => rect.width > 0)
+        .map((rect) => [
+          rect.left + rect.width / 2,
+          rect.top + scrolled + rect.height / 2,
+          rect.width / 2,
+          rect.height / 2,
+        ]),
+    );
     // 크기 변경 이벤트는 놓인 자리가 그대로여도 온다(폰의 주소창, 앱 안 브라우저의 위아래 띠가 움직일 때 잇달아 온다).
     // 판과 캔버스가 그대로면 모든 점의 자리를 다시 계산하지 않는다.
     const layout = JSON.stringify([rects, canvas.clientWidth, canvas.clientHeight, window.innerWidth]);
@@ -170,6 +184,8 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
     if (!flow) {
       return;
     }
+    // 글자는 점과 달리 뒤처지지 않으므로 실제 스크롤로 화면 자리를 잡는다.
+    const scrolled = pageScrollTop();
     renderer.draw({
       from: flow.from,
       t: flow.t,
@@ -183,6 +199,9 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       motionFrames: [motionFrames[flow.from], motionFrames[flow.from + 1]],
       // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
       sparkles: calm || flow.from !== 0 ? [] : sparkles,
+      clears: [...(clears[flow.from] ?? []), ...(clears[flow.from + 1] ?? [])].map(
+        ([x, y, w, h]) => [x, y - scrolled, w, h] as const,
+      ),
       inks: [inks[flow.from], inks[flow.from + 1]],
     });
   }

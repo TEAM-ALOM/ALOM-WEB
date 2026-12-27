@@ -56,7 +56,7 @@ export function Curriculum() {
             <p
               className={`print-fade mt-3 mb-2.5 text-sm text-dim wide:mt-[18px] wide:mb-3.5 wide:text-base short:mt-2 short:mb-2 ${windows.body}`}
             >
-              {track.description}
+              <span data-dot-clear="">{track.description}</span>
             </p>
             <ol aria-labelledby={`${track.id}-title`} className={`print-fade ${windows.body}`}>
               {track.courses.map((course) => (
@@ -82,8 +82,10 @@ export function Curriculum() {
                 href={CURRICULUM_HREF}
                 className={`print-fade flex items-center justify-between gap-3 border-t border-rule py-2 text-base leading-[1.35] text-dim -outline-offset-2 hover:text-ink wide:py-3 wide:text-[19px] short:py-1.5 short:text-[15px] ${windows.body}`}
               >
-                <span>{CURRICULUM_ALL_LABEL}</span>
-                <OpenMark />
+                <span data-dot-clear="">{CURRICULUM_ALL_LABEL}</span>
+                <span data-dot-clear="">
+                  <OpenMark />
+                </span>
               </Link>
             )}
           </div>

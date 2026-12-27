@@ -156,6 +156,7 @@ export function DotFieldLazy() {
 | `data-plate` | 홈의 각 판(`<section>`) | 판 넘기기, 점 그림 | 여기가 판 하나다 |
 | `data-plate-label` | 이름표가 있는 판(활동, 지원 등) | 위쪽 이름표(`PlateLabelBar`) | 이 판의 이름 |
 | `data-dot-room` | 그림 자리를 비워 둔 판 | 점 그림 | 그림을 이 자리의 가운데에 놓아라 |
+| `data-dot-clear` | 점과 겹치는 글자 | 점 그림 | 이 글자 둘레는 점을 비워라 |
 | `data-ink` | 별색을 건 판이나 페이지(`common/lib/ink.ts`) | 버튼과 큰 글자 그림자(CSS), 점 그림 | 이 안은 이 별색으로 찍어라 |
 | `data-print-scope` | 판이 아닌 구역(푸터) | CSS | 글자가 찍히는 기준 구역 |
 

@@ -26,10 +26,11 @@ export function Apply({ recruit = RECRUIT }: { recruit?: Recruit }) {
         aria-hidden="true"
         className="print-wipe absolute top-[9svh] left-[4.5cqw] [--print-from:0.3] [--print-to:0.5] wide:top-[11svh] wide:left-[2.2cqw]"
       >
-        <Display className="text-act wide:text-act-wide">
+        {/* inline으로 두면 줄 간격이 다른 망점 그림자가 글자와 어긋나 위로 뜬다. */}
+        <Display className="inline-block text-act wide:text-act-wide">
           <b className="font-extrabold">{recruit.generation}</b>
         </Display>
-        <Display korean className="text-[13cqw] wide:text-[7cqw]">
+        <Display korean className="inline-block text-[13cqw] wide:text-[7cqw]">
           기
         </Display>
       </p>

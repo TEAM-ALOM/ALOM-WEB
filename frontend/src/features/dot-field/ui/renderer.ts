@@ -9,6 +9,8 @@ import { FRAGMENT_SHADER, VERTEX_SHADER } from './shaders';
 const FLOAT_BYTES = 4;
 /** 셰이더의 u_sparkle 배열 길이와 같아야 한다. */
 const SPARKLE_SLOTS = 3;
+/** 셰이더의 u_clear 배열 길이와 같아야 한다. */
+const CLEAR_SLOTS = 8;
 
 /** 한 프레임을 그리는 데 필요한 값. 위치 계산은 셰이더가 하므로 점마다 도는 JS 코드는 없다. */
 export interface Frame {
@@ -30,6 +32,8 @@ export interface Frame {
   motionFrames?: readonly [PlateMotionFrame | undefined, PlateMotionFrame | undefined];
   /** 첫 판의 네 갈래 별 [x, y, 반지름](문서 좌표). 셋까지만 쓴다. 비우면 움직이지 않는다. */
   sparkles: readonly (readonly [number, number, number])[];
+  /** 점을 비울 글자 자리 [가운데 x, 가운데 y, 절반 폭, 절반 높이](화면 좌표). 여덟까지만 쓴다. */
+  clears?: readonly (readonly [number, number, number, number])[];
   /** 별색 [출발 판, 도착 판]. 없으면 모두 흰색이다. */
   inks?: readonly [DotInk | undefined, DotInk | undefined];
 }
@@ -119,6 +123,7 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
     dotScale: uniform('u_dotScale'),
     wander: uniform('u_wander'),
     sparkle: uniform('u_sparkle'),
+    clear: uniform('u_clear'),
     motion: uniform('u_motion'),
     centerFrom: uniform('u_centerFrom'),
     frameFrom: uniform('u_frameFrom'),
@@ -139,6 +144,7 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
   let pointCount = 0;
   let fieldStart = 0;
   const sparkleValues = new Float32Array(SPARKLE_SLOTS * 3);
+  const clearValues = new Float32Array(CLEAR_SLOTS * 4);
   let plateCount = 0;
   let boundFrom = -1;
   let cssWidth = 1;
@@ -234,6 +240,9 @@ export function createDotRenderer(canvas: HTMLCanvasElement): DotRenderer | null
       sparkleValues.fill(0);
       frame.sparkles.slice(0, SPARKLE_SLOTS).forEach((sparkle, index) => sparkleValues.set(sparkle, index * 3));
       gl.uniform3fv(u.sparkle, sparkleValues);
+      clearValues.fill(0);
+      frame.clears?.slice(0, CLEAR_SLOTS).forEach((box, index) => clearValues.set(box, index * 4));
+      gl.uniform4fv(u.clear, clearValues);
       gl.uniform1f(u.motion, frame.motion ?? 0);
       const [fromFrame, toFrame] = frame.motionFrames ?? [];
       gl.uniform2f(u.centerFrom, fromFrame?.[0] ?? 0, fromFrame?.[1] ?? 0);
