@@ -1,5 +1,5 @@
 import type { ShapeName } from './config';
-import type { Point } from './shapes';
+import type { Point } from './shapes/points';
 
 /**
  * 다 모인 형상이 제자리에서 보이는 움직임. 점마다 네 칸 [종류, a, b, c]를 두고 셰이더가 시간에 따라 자리를 옮긴다.

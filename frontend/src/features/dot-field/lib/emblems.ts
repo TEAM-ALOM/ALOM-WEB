@@ -5,12 +5,13 @@ import { gauss, mulberry } from '@/common/lib/random';
 import type { EmblemName } from './config';
 import { EMBLEM_FILL, EMBLEM_HALO_SHARE, FIELD_SEED } from './config';
 import { placeField } from './field';
-import type { Point, PointMaker } from './shapes';
-import { buildPlanetStill, DEG, fill, PLANET_STILL_REACH, starAt } from './shapes';
+import { buildPlanetStill, PLANET_STILL_REACH } from './shapes/planet';
+import type { Point, PointMaker } from './shapes/points';
+import { DEG, fill, starAt } from './shapes/points';
 
 /**
  * 반 상세 페이지의 엠블럼. 공식 상표는 베끼지 않고 우리가 그린 기호를 점으로 찍는다.
- * 좌표는 shapes.ts와 같다: 가로 1 단위, 가운데 (0, 0), y는 아래가 +, 전부 [-0.5, 0.5] 안.
+ * 좌표는 shapes/의 형상과 같다: 가로 1 단위, 가운데 (0, 0), y는 아래가 +, 전부 [-0.5, 0.5] 안.
  * 모양은 선분·호·원판·네 갈래 별 같은 부품(Part)을 넓이에 비례해 점을 나눠 조립한다.
  */
 interface Part {

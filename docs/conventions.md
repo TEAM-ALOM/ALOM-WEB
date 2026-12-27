@@ -72,7 +72,8 @@ common → features → views → app
 
 ## 7. 점 그림
 
-- 메인의 점 캔버스는 `features/dot-field`에 있다. 형상의 좌표는 `lib/shapes.ts`, 판마다의 자리는 `lib/placement.ts`의 `PLACEMENTS`가 정한다.
+- 메인의 점 캔버스는 `features/dot-field`에 있다. 형상은 `lib/shapes/` 폴더에 그림마다 파일 하나씩 있고(`rocket.ts`, `camp.ts` 등) `lib/shapes.ts`가 모은다. 판마다의 자리는 `lib/placement.ts`의 `PLACEMENTS`가 정한다.
+- 언제 그릴지(프레임 예약, 탭이 가려졌을 때 멈추기, 움직임 줄이기, 그래픽 오류 복구, 정리)는 홈과 반 페이지가 `ui/dotCanvas.ts`를 같이 쓴다. 무엇을 그릴지는 `ui/controller.ts`(홈)와 `ui/emblemController.ts`(반 페이지)가 정한다.
 - 형상은 시드가 같으면 같은 결과가 나와야 한다. `Math.random()` 대신 `common/lib/random.ts`의 `mulberry(seed)`를 쓴다.
 - 좁은 화면에서 그림이 글자와 겹치면, 판 안에 `<div data-dot-room>`으로 그림 자리를 잡아 준다. 그림이 그 자리의 가운데에 놓이고 자리에 맞게 줄어든다.
 - 점이 글자를 가리면 그 글자에 `data-dot-clear`를 붙인다. 글자 둘레의 점만 옅어져 비고 그림의 자리는 그대로다. 이웃한 두 판을 합쳐 여덟 곳까지만 쓴다(셰이더의 `u_clear`).
