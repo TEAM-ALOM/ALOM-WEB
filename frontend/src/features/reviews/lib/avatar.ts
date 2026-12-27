@@ -1,7 +1,7 @@
 import { rotate } from '@/common/lib/math';
 import type { Rng } from '@/common/lib/random';
 import { mulberry } from '@/common/lib/random';
-import { starAt } from '@/features/dot-field/lib/shapes';
+import { starAt } from '@/features/dot-field/lib/shapes/points';
 
 /** 얼굴 아이콘을 그리는 칸의 한 변(SVG 단위) */
 export const AVATAR_BOX = 100;
