@@ -35,14 +35,15 @@ export function Apply({ recruit = RECRUIT }: { recruit?: Recruit }) {
         </Display>
       </p>
       <div className="print-fade absolute top-[calc(9svh_+_var(--text-act)_+_22px)] right-[5cqw] left-[5cqw] [--print-from:0.5] [--print-to:0.72] wide:top-auto wide:right-auto wide:bottom-[8svh] wide:left-[2.5cqw] wide:w-[34em]">
-        <p className="text-[19px] leading-[1.4] font-semibold wide:text-2xl">
+        <p className="w-fit quiet-sky text-[19px] leading-[1.4] font-semibold wide:text-2xl">
           {recruiting ? `아롬 ${recruit.generation}기를 모집하고 있어요.` : '지금은 모집 기간이 아니에요.'}
         </p>
-        <dl className="mt-5 grid grid-cols-[5.5em_1fr] gap-y-2 text-[15px] leading-[1.6] wide:text-[17px]">
+        <dl className="mt-5 grid grid-cols-[5.5em_1fr] gap-y-2 quiet-sky text-[15px] leading-[1.6] wide:text-[17px]">
           <dt className="text-dim">모집 기간</dt>
           <dd>{recruit.period ?? `${recruit.generation}기 일정은 정해지면 알려 드려요.`}</dd>
           <dt className="text-dim">지원 대상</dt>
-          <dd>{recruit.target}</dd>
+          {/* 가운뎃점 앞에서는 줄을 바꾸지 않는다(U+2060). 그러지 않으면 다음 줄이 점으로 시작한다. */}
+          <dd>{recruit.target.replaceAll('·', '\u2060·')}</dd>
           <dt className="text-dim">문의</dt>
           <dd>
             <ul className="flex flex-wrap gap-x-4">

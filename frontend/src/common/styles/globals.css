@@ -96,6 +96,15 @@
   }
 }
 
+/*
+ * 작은 글자 뒤의 별을 가린다. 별은 1~2px이라 작은 글자 옆에 찍히면 쉼표나 가운뎃점, 오타로 읽힌다.
+ * 바탕과 같은 검정이라 상자는 보이지 않고, 가장자리는 그림자로 옅게 풀어 별이 뚝 끊기지 않게 한다. 점 그림과 겹치는 자리에는 쓰지 않는다(data-dot-clear).
+ */
+@utility quiet-sky {
+  background-color: var(--color-paper);
+  box-shadow: 0 0 6px 4px var(--color-paper);
+}
+
 @utility min-h-screen-now {
   min-height: 100vh;
 

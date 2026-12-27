@@ -63,7 +63,7 @@ export function PlateLabelBar() {
         <span
           key={label}
           data-current={label === state.current}
-          className="absolute top-0 left-0 whitespace-nowrap opacity-0 transition-opacity duration-200 data-[current=true]:opacity-100 data-[current=true]:delay-200 data-[current=true]:duration-300 motion-reduce:transition-none"
+          className="absolute top-0 left-0 quiet-sky whitespace-nowrap opacity-0 transition-opacity duration-200 data-[current=true]:opacity-100 data-[current=true]:delay-200 data-[current=true]:duration-300 motion-reduce:transition-none"
         >
           {label}
         </span>
