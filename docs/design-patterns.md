@@ -98,7 +98,7 @@ export default function Page() {
 | 계산 (`lib`) | 브라우저 (`ui`) |
 | --- | --- |
 | `plate-scroll/lib/paging.ts`: 어느 판으로 넘길지, 얼마나 걸릴지 | `plate-scroll/ui/controller.ts`: 휠·터치를 듣고 스크롤을 옮긴다 |
-| `dot-field/lib/placement.ts`: 점이 놓일 좌표 | `dot-field/ui/controller.ts`: 캔버스에 그린다 |
+| `dot-field/lib/placement.ts`: 점이 놓일 좌표 | `dot-field/ui/controller.ts`: 캔버스에 그린다(언제 그릴지는 `ui/dotCanvas.ts`) |
 
 **왜**: 순수 함수는 브라우저 없이 숫자만 넣어 테스트할 수 있다. 테스트 환경(jsdom)에는 캔버스도 CSS도 없어서, 계산이 브라우저 코드에 섞여 있으면 확인할 길이 없다. 값이 이상할 때 계산이 틀렸는지 브라우저 쪽이 틀렸는지도 바로 갈린다.
 
