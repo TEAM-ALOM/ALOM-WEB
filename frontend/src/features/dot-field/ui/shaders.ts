@@ -20,7 +20,8 @@ uniform float u_amp;        // 잔잔한 움직임의 진폭 (CSS px). 0이면 �
 uniform float u_fieldStart; // 이 번호부터는 형상이 아니라 배경의 흩어진 별이다
 uniform vec2 u_dotScale;    // 형상의 점 크기 배율: x 출발 판, y 도착 판
 uniform float u_wander;     // 흩어진 별이 떠도는 반지름 (CSS px). 0이면 정지
-uniform vec3 u_sparkle[3];  // 첫 판의 네 갈래 별: 중심 xy(문서 좌표)와 반지름. 반지름 0은 없음
+uniform float u_sky;        // 흩어진 별이 화면 한가운데를 축으로 도는 빠르기 (rad/s). 0이면 돌지 않음
+uniform vec3 u_sparkle[3];  // 제자리에서 천천히 도는 네 갈래 별: 중심 xy(문서 좌표)와 반지름. 반지름 0은 없음
 uniform float u_motion;     // 형상의 움직임 세기. 0이면 정지
 uniform vec2 u_centerFrom;  // 판 i의 도는 틀: 가운데(문서 좌표)
 uniform vec3 u_frameFrom;   //   x 눌린 비율, y 기울기(rad), z 가리는 반지름(px)
@@ -196,10 +197,17 @@ void main() {
   p += away * reach * mix(1.0, 0.12, field) * vec2(cos(heading), sin(heading));
   size *= smoothstep(0.0, 0.3, arrive);
 
-  // 흩어진 별은 저마다 느린 원을 그리며 떠돌고(한 바퀴 16~23초) 밝기가 천천히 바뀐다. 형상의 점은 그대로다.
+  // 홈의 하늘: 흩어진 별이 모두 한 몸으로 아주 느리게 돈다(북쪽 하늘처럼 시계 반대 방향).
+  if (field > 0.5 && u_sky > 0.0) {
+    float turn = -u_sky * u_time;
+    vec2 r = p - u_viewport * 0.5;
+    p = u_viewport * 0.5 + vec2(r.x * cos(turn) - r.y * sin(turn), r.x * sin(turn) + r.y * cos(turn));
+  }
+
+  // 하늘이 돌지 않는 캔버스에서는 흩어진 별이 저마다 느린 원을 그리며 떠돌고(한 바퀴 16~23초) 밝기가 천천히 바뀐다. 형상의 점은 그대로다.
   float star = field * step(0.001, u_wander);
   float drift = u_time * (0.18 + a_speed * 0.25) + phase;
-  p += star * u_wander * vec2(cos(drift), sin(drift * 0.83 + phase * 1.7));
+  p += star * u_wander * (1.0 - step(0.00001, u_sky)) * vec2(cos(drift), sin(drift * 0.83 + phase * 1.7));
   size *= mix(1.0, 0.75 + 0.45 * sin(u_time * (0.6 + a_speed * 0.8) + phase * 2.3), star);
 
   // 천처럼 느리게 일렁이는 물결 하나와 점마다 다른 작은 떨림. y의 물결은 이미 움직인 x를 쓴다.

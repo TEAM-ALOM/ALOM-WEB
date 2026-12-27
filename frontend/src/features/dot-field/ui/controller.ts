@@ -1,19 +1,20 @@
 import { pixelRatio, REDUCED_MOTION_QUERY } from '@/common/lib/display';
-import { clamp01 } from '@/common/lib/math';
+import { clamp01, TAU } from '@/common/lib/math';
 import { onPageScroll, pageScrollTop } from '@/common/lib/scroller';
 import { PLATE_SELECTOR } from '@/common/lib/site';
 
 import { buildAttributes } from '../lib/attributes';
 import type { DensityMapName, Viewport } from '../lib/config';
-import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, SETTINGS, viewportFor } from '../lib/config';
+import { FIELD_SHARE, INTRO_DELAY_MS, INTRO_DURATION_MS, SETTINGS, SKY_PERIOD, viewportFor } from '../lib/config';
 import type { SampledMap } from '../lib/density';
 import { prepareDensityMap } from '../lib/density';
+import { skyStarCount } from '../lib/field';
 import type { Follower } from '../lib/follow';
 import { follow, followerAt } from '../lib/follow';
 import type { DotInk } from '../lib/inks';
 import type { ShapeMotions } from '../lib/motion';
 import type { PlateMotionFrame, PlateRect } from '../lib/placement';
-import { dotScaleAt, heroSparkles, placeAll, placeMotions } from '../lib/placement';
+import { dotScaleAt, placeAll, placeMotions } from '../lib/placement';
 import { flowAt, plateAt, scrollAt } from '../lib/progress';
 import type { ShapeSet } from '../lib/shapes';
 import { buildShapesWithMotion } from '../lib/shapes';
@@ -76,7 +77,6 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
   let clears: [number, number, number, number][][] = [];
   let ready = false;
   let viewport: Viewport = viewportFor(window.innerWidth);
-  let sparkles: [number, number, number][] = [];
   let fieldStart = 0;
   let cssSize = { width: 0, height: 0, dpr: 0 };
   /** 마지막으로 점을 놓았을 때의 판과 캔버스 배치. 같으면 다시 놓지 않는다. */
@@ -141,20 +141,15 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       const built = buildShapesWithMotion(fieldStart, maps, settings.shapeSeed, viewport);
       shapes = { viewport, set: built.shapes, motions: built.motions };
     }
-    const first = rects[0];
-    if (first) {
-      sparkles = heroSparkles(viewport, first);
-    }
-    const motions = placeMotions(shapes.motions, viewport, rects, settings.count);
+    const screen = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const pointCount = fieldStart + skyStarCount(settings.count - fieldStart, screen);
+    const motions = placeMotions(shapes.motions, viewport, rects, pointCount);
     motionFrames = motions.frames;
     renderer.setGeometry({
-      positions: placeAll(shapes.set, viewport, rects, settings.count, {
-        width: canvas.clientWidth,
-        height: canvas.clientHeight,
-      }),
+      positions: placeAll(shapes.set, viewport, rects, pointCount, screen),
       motions: motions.values,
-      attributes: buildAttributes(settings.count, settings),
-      pointCount: settings.count,
+      attributes: buildAttributes(pointCount, settings),
+      pointCount,
       fieldStart,
     });
   }
@@ -197,8 +192,9 @@ export function startDotField(canvas: HTMLCanvasElement, onUnavailable: () => vo
       dotScale: [dotScaleAt(viewport, flow.from), dotScaleAt(viewport, flow.from + 1)],
       motion: calm ? 0 : 1,
       motionFrames: [motionFrames[flow.from], motionFrames[flow.from + 1]],
-      // 네 갈래 별은 첫 판에만 있다. 다른 판을 그릴 때는 넘기지 않는다.
-      sparkles: calm || flow.from !== 0 ? [] : sparkles,
+      sky: calm ? 0 : TAU / SKY_PERIOD,
+      // 첫 판의 네 갈래 별은 로고와 함께 가만히 있는다.
+      sparkles: [],
       clears: [...(clears[flow.from] ?? []), ...(clears[flow.from + 1] ?? [])].map(
         ([x, y, w, h]) => [x, y - scrolled, w, h] as const,
       ),
